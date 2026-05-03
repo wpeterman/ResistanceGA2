@@ -1,3 +1,13 @@
+ResistanceGA2 1.1.18
+---------
+* Refactored jl.prep to build Julia MLPE workflow data, random-effect terms, and kept-pair subsets through the shared pair-metadata path while preserving legacy return values
+* Added focused regression coverage for jl.prep pairs_to_include, pop2ind, and nb combinations
+
+ResistanceGA2 1.1.17
+---------
+* Routed all MLPE.lmm_coef coefficient-extraction branches through the dyad-aware MLPE backend while preserving legacy file-output workflows
+* Added focused regression coverage for file-based MLPE coefficient extraction metadata reuse and formula-driven predictor refresh
+
 ResistanceGA2 1.1.16
 ---------
 * Stabilized the categorical optimizer regression test against platform-specific non-finite likelihoods from near-perfect fixture data

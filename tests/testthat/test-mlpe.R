@@ -486,9 +486,10 @@ test_that("MLPE.lmm2 accepts dist inputs with supplied ID and ZZ", {
   expect_s4_class(fit, "lmerMod")
 })
 
-test_that("MLPE.lmm_coef reads distance-matrix outputs and returns coefficient tables", {
+test_that("MLPE.lmm_coef reads distance-matrix outputs and can write coefficient tables", {
   fixture <- make_mlpe_fixture()
   coeff_dir <- tempfile("mlpe-coef-")
+  out_dir <- paste0(coeff_dir, .Platform$file.sep)
   dir.create(coeff_dir)
   file.create(file.path(coeff_dir, "surface_costDistance_distMat.csv"))
   on.exit(unlink(coeff_dir, recursive = TRUE, force = TRUE), add = TRUE)
@@ -499,6 +500,7 @@ test_that("MLPE.lmm_coef reads distance-matrix outputs and returns coefficient t
       ResistanceGA2:::MLPE.lmm_coef(
         resistance = coeff_dir,
         genetic.dist = fixture$genetic,
+        out.dir = out_dir,
         method = "gd"
       ),
       read.csv = function(...) fixture$matrix,
@@ -508,6 +510,104 @@ test_that("MLPE.lmm_coef reads distance-matrix outputs and returns coefficient t
 
   expect_true(is.matrix(out) || is.data.frame(out))
   expect_true(any(rownames(out) %in% "surface"))
+  expect_true(file.exists(paste0(out_dir, "MLPE_coeff_Table.csv")))
+})
+
+test_that("MLPE.lmm_coef prep reuses supplied workflow metadata for distance-matrix outputs", {
+  fixture <- make_mlpe_fixture()
+  on.exit(unlink(fixture$file), add = TRUE)
+
+  id <- ResistanceGA2::To.From.ID(4)
+  id$pop1 <- factor(paste0("p", id$pop1))
+  id$pop2 <- factor(paste0("p", id$pop2))
+  zz <- ResistanceGA2:::ZZ.mat(id)
+  file_data <- list(
+    matrix = fixture$matrix,
+    vector = ResistanceGA2::lower(fixture$matrix)
+  )
+
+  fit_input <- ResistanceGA2:::.mlpe_coef_prepare_fit(
+    file_data = file_data,
+    response = fixture$genetic,
+    ID = id,
+    ZZ = zz
+  )
+
+  expect_true(all(grepl("^p", as.character(fit_input$data$pop1))))
+  expect_named(attr(fit_input$data, "mlpe_pairs"), "pop")
+  expect_identical(fit_input$ZZ, zz)
+})
+
+test_that("MLPE.lmm_coef reads formula-driven file inputs", {
+  fixture <- make_mlpe_fixture()
+  coeff_dir <- tempfile("mlpe-coef-formula-")
+  dir.create(coeff_dir)
+  file.create(file.path(coeff_dir, "surface_jlResistMat.csv"))
+  on.exit(unlink(coeff_dir, recursive = TRUE, force = TRUE), add = TRUE)
+  on.exit(unlink(fixture$file), add = TRUE)
+
+  id <- ResistanceGA2::To.From.ID(4)
+  zz <- ResistanceGA2:::ZZ.mat(id)
+  dat <- data.frame(
+    gd = fixture$genetic,
+    elev = seq_along(fixture$genetic),
+    pop = id$pop1,
+    cd = rep(-999, length(fixture$genetic))
+  )
+  dat <- ResistanceGA2:::.mlpe_attach_workflow_pairs(dat, id)
+
+  out <- suppressWarnings(
+    testthat::with_mocked_bindings(
+      ResistanceGA2:::MLPE.lmm_coef(
+        resistance = coeff_dir,
+        genetic.dist = fixture$genetic,
+        method = "jl",
+        formula = gd ~ elev + cd + (1 | pop),
+        inputs = dat,
+        ID = id,
+        ZZ = zz
+      ),
+      read.csv = function(...) fixture$matrix,
+      .package = "ResistanceGA2"
+    )
+  )
+
+  expect_true(is.matrix(out) || is.data.frame(out))
+  expect_true(any(rownames(out) %in% "surface"))
+  expect_true(any(rownames(out) %in% "elev"))
+})
+
+test_that("MLPE.lmm_coef prep refreshes formula workflow predictors from file inputs", {
+  fixture <- make_mlpe_fixture()
+  on.exit(unlink(fixture$file), add = TRUE)
+
+  id <- ResistanceGA2::To.From.ID(4)
+  zz <- ResistanceGA2:::ZZ.mat(id)
+  dat <- data.frame(
+    gd = fixture$genetic,
+    elev = seq_along(fixture$genetic),
+    pop = id$pop1,
+    cd = rep(-999, length(fixture$genetic))
+  )
+  dat <- ResistanceGA2:::.mlpe_attach_workflow_pairs(dat, id)
+
+  fit_input <- ResistanceGA2:::.mlpe_coef_prepare_fit(
+    file_data = list(
+      matrix = fixture$matrix,
+      vector = ResistanceGA2::lower(fixture$matrix)
+    ),
+    response = fixture$genetic,
+    formula = gd ~ elev + cd + (1 | pop),
+    inputs = dat,
+    ID = id,
+    ZZ = zz
+  )
+
+  scaled_resistance <- c(scale(ResistanceGA2::lower(fixture$matrix)))
+
+  expect_equal(fit_input$data$cd, scaled_resistance)
+  expect_equal(fit_input$data$cs.matrix, scaled_resistance)
+  expect_named(attr(fit_input$data, "mlpe_pairs"), "pop")
 })
 
 test_that("workflow dyad metadata matches legacy ZZ fitting for expanded IDs", {

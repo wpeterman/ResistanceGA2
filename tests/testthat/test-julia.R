@@ -82,6 +82,16 @@ make_julia_example <- function(n = 5) {
   )
 }
 
+with_mocked_julia_ready <- function(code) {
+  testthat::skip_if_not_installed("JuliaConnectoR")
+
+  testthat::with_mocked_bindings(
+    force(code),
+    juliaEval = function(...) TRUE,
+    .package = "JuliaConnectoR"
+  )
+}
+
 test_that("Run_CS.jl auto-creates EXPORT.dir and returns a current map", {
   bindir <- skip_if_julia_unavailable()
   sample_pops <- get_julia_pkg_data("sample_pops")
@@ -153,6 +163,87 @@ test_that("jl.prep handles pairs_to_include, covariates, and write.files", {
   expect_true(all(c("gd", "elev", "pop") %in% names(jl_inputs$df)))
   expect_named(attr(jl_inputs$df, "mlpe_pairs"), "pop")
   expect_match(paste(deparse(jl_inputs$formula), collapse = " "), "cd")
+})
+
+test_that("jl.prep keeps pairs_to_include files aligned for nb workflows", {
+  pts <- terra::vect(
+    matrix(c(0, 0,
+             1, 0,
+             5, 0,
+             6, 0), ncol = 2, byrow = TRUE),
+    type = "points"
+  )
+  keep <- c(1L, 0L, 1L, 1L, 0L, 1L)
+  response <- seq_len(length(keep)) / 10
+
+  jl_inputs <- suppressWarnings(
+    with_mocked_julia_ready(
+      ResistanceGA2::jl.prep(
+        n.Pops = 4,
+        response = response,
+        CS_Point.File = pts,
+        JULIA_HOME = tempdir(),
+        pairs_to_include = keep,
+        nb = 1.1,
+        run_test = FALSE,
+        silent = TRUE
+      )
+    )
+  )
+
+  include_pairs <- utils::read.table(jl_inputs$pairs_to_include, header = TRUE)
+
+  expect_identical(jl_inputs$keep, keep)
+  expect_equal(nrow(jl_inputs$ID), sum(keep))
+  expect_equal(nrow(jl_inputs$df), sum(keep))
+  expect_equal(ncol(jl_inputs$ZZ), sum(keep))
+  expect_true(all(c("gd", "pop", "cor.grp") %in% names(jl_inputs$df)))
+  expect_named(attr(jl_inputs$df, "mlpe_pairs"), c("pop", "cor.grp"))
+  expect_named(include_pairs, c("mode", "include"))
+  expect_equal(nrow(include_pairs), sum(keep))
+  expect_match(paste(deparse(jl_inputs$formula), collapse = " "), "cor\\.grp")
+})
+
+test_that("jl.prep preserves expanded pop2ind metadata under keep filtering", {
+  pts <- terra::vect(
+    matrix(c(0, 0,
+             1, 0,
+             6, 0), ncol = 2, byrow = TRUE),
+    type = "points"
+  )
+  pop2ind <- c(2L, 1L, 2L)
+  response <- seq_len(choose(sum(pop2ind), 2L)) / 10
+  keep <- c(1L, 0L, 1L, 1L, 0L, 1L, 1L, 0L)
+
+  jl_inputs <- suppressWarnings(
+    with_mocked_julia_ready(
+      ResistanceGA2::jl.prep(
+        n.Pops = 3,
+        response = response,
+        CS_Point.File = pts,
+        JULIA_HOME = tempdir(),
+        pop2ind = pop2ind,
+        pairs_to_include = keep,
+        nb = 1.1,
+        run_test = FALSE,
+        silent = TRUE
+      )
+    )
+  )
+
+  include_pairs <- utils::read.table(jl_inputs$pairs_to_include, header = TRUE)
+
+  expect_equal(length(jl_inputs$response.all), 8L)
+  expect_equal(length(jl_inputs$response), sum(keep))
+  expect_equal(nrow(jl_inputs$ID.all), 8L)
+  expect_equal(nrow(jl_inputs$ID), sum(keep))
+  expect_equal(ncol(jl_inputs$ZZ), sum(keep))
+  expect_true(all(c("gd", "pop", "grp", "cor.grp") %in% names(jl_inputs$df)))
+  expect_named(attr(jl_inputs$df, "mlpe_pairs"), c("pop", "grp", "cor.grp"))
+  expect_named(include_pairs, c("mode", "include"))
+  expect_equal(nrow(include_pairs), sum(keep))
+  expect_match(paste(deparse(jl_inputs$formula), collapse = " "), "grp")
+  expect_match(paste(deparse(jl_inputs$formula), collapse = " "), "cor\\.grp")
 })
 
 test_that("Run_CS.jl returns a full matrix with excluded pairs marked -1", {

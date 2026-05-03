@@ -175,6 +175,144 @@ MLPE.lmm2 <- function(resistance, response, REML = FALSE, ID, ZZ) {
 }
 
 
+.mlpe_coef_files <- function(resistance, method) {
+  if (identical(method, "cs")) {
+    paths <- list.files(resistance,
+                        pattern = "_csResistMat\\.csv$",
+                        full.names = TRUE)
+    names <- sub("_csResistMat\\.csv$", "", basename(paths))
+  } else if (identical(method, "jl")) {
+    paths <- list.files(resistance,
+                        pattern = "_jlResistMat\\.csv$",
+                        full.names = TRUE)
+    names <- sub("_jlResistMat\\.csv$", "", basename(paths))
+  } else {
+    paths <- list.files(resistance,
+                        pattern = "_distMat\\.csv$",
+                        full.names = TRUE)
+    names <- sub("_distMat\\.csv$", "", basename(paths))
+    names <- sub("_(commuteDistance|costDistance)$", "", names)
+  }
+
+  list(paths = paths, names = names)
+}
+
+
+.mlpe_coef_read_file <- function(path) {
+  mat <- as.matrix(read.csv(path, header = FALSE))
+  vec <- lower(mat)
+  vec <- vec[vec != -1]
+
+  list(matrix = mat, vector = vec)
+}
+
+
+.mlpe_coef_input_data <- function(inputs = NULL, dat = NULL) {
+  if (is.data.frame(inputs)) {
+    return(inputs)
+  }
+
+  if (is.list(inputs) && is.data.frame(inputs$df)) {
+    return(inputs$df)
+  }
+
+  if (is.data.frame(dat)) {
+    return(dat)
+  }
+
+  if (is.list(dat) && is.data.frame(dat$df)) {
+    return(dat$df)
+  }
+
+  NULL
+}
+
+
+.mlpe_coef_input_ZZ <- function(ZZ = NULL, inputs = NULL, dat = NULL) {
+  if (!is.null(ZZ)) {
+    return(ZZ)
+  }
+
+  if (is.list(inputs) && !is.null(inputs$ZZ)) {
+    return(inputs$ZZ)
+  }
+
+  if (is.list(dat) && !is.null(dat$ZZ)) {
+    return(dat$ZZ)
+  }
+
+  NULL
+}
+
+
+.mlpe_coef_prepare_fit <- function(file_data,
+                                   response,
+                                   formula = NULL,
+                                   inputs = NULL,
+                                   dat = NULL,
+                                   ID = NULL,
+                                   ZZ = NULL) {
+  scaled_resistance <- c(scale(file_data$vector, center = TRUE, scale = TRUE))
+  fit_data <- .mlpe_coef_input_data(inputs = inputs, dat = dat)
+  fit_ZZ <- .mlpe_coef_input_ZZ(ZZ = ZZ, inputs = inputs, dat = dat)
+
+  if (!is.null(fit_data)) {
+    if (!is.data.frame(fit_data)) {
+      fit_data <- as.data.frame(fit_data, stringsAsFactors = FALSE)
+    }
+
+    if (nrow(fit_data) != length(scaled_resistance)) {
+      stop(
+        "Workflow coefficient extraction data and resistance matrix do not contain the same number of pairwise observations."
+      )
+    }
+
+    fit_data$cd <- scaled_resistance
+    fit_data$cs.matrix <- scaled_resistance
+
+    if (is.null(attr(fit_data, "mlpe_pairs", exact = TRUE)) &&
+        !is.null(ID) &&
+        nrow(fit_data) == nrow(ID)) {
+      fit_data <- .mlpe_attach_workflow_pairs(fit_data, ID)
+    }
+
+    return(list(data = fit_data, formula = formula, ZZ = fit_ZZ))
+  }
+
+  fit_ID <- ID
+  if (is.null(fit_ID)) {
+    fit_ID <- To.From.ID(nrow(file_data$matrix))
+  }
+
+  if (is.null(fit_ZZ)) {
+    fit_ZZ <- ZZ.mat(ID = fit_ID)
+  }
+
+  fit_data <- data.frame(fit_ID, cs.matrix = scaled_resistance, response = response)
+  fit_data <- .mlpe_attach_workflow_pairs(fit_data, fit_ID)
+
+  fit_formula <- .mlpe_formula_from_data(
+    data = fit_data,
+    response = "response",
+    predictor = "cs.matrix",
+    fallback = response ~ cs.matrix + (1 | pop1)
+  )
+
+  list(data = fit_data, formula = fit_formula, ZZ = fit_ZZ)
+}
+
+
+.mlpe_coef_label_rows <- function(coef_table, layer_name) {
+  if (nrow(coef_table) > 2L) {
+    row.names(coef_table)[nrow(coef_table)] <- layer_name
+  } else {
+    row.names(coef_table) <- c("Intercept", layer_name)
+  }
+
+  coef_table
+}
+
+
 MLPE.lmm_coef <-
   function(resistance,
            genetic.dist,
@@ -185,281 +323,31 @@ MLPE.lmm_coef <-
            inputs = NULL,
            ID = NULL,
            ZZ = NULL) {
-    
-    if(!is.null(formula)) {
-      if (method == "cs") {
-        response = genetic.dist
-        resist.mat <-
-          list.files(resistance, pattern = "*_csResistMat.csv", full.names = TRUE)
-        resist.names <-
-          gsub(pattern = "_csResistMat.csv",
-               "",
-               x = list.files(resistance, pattern = "*_csResistMat.csv"))
-        COEF.Table <- array()
-        for (i in 1:length(resist.mat)) {
-          cd <- read.csv(resist.mat[i], header = F)
-          cd.l <- lower(cd)
-          cd.l <- cd.l[cd.l != -1]
-          
-          scale.cd <- scale(cd.l, center = TRUE, scale = TRUE)
-          cs.unscale <- cd.l
-          
-          # Assign value to layer
-          LAYER <- assign(resist.names[i], value = dat$cs.matrix)
-          
-          # Fit model
-          mod <- .rga_fit_mlpe(formula = formula,
-                               data = inputs$df,
-                               ZZ = inputs$ZZ,
-                               REML = TRUE)
-          
-          Mod.Summary <- summary(mod)
-          COEF <- Mod.Summary$coefficients
-          row.names(COEF) <- c("Intercept", resist.names[i])
-          COEF.Table <- rbind(COEF.Table, COEF)
-        }
-      } else if(method == "jl") {
-        response <- genetic.dist
-        resist.mat <-
-          list.files(resistance, pattern = "*_jlResistMat.csv", full.names = TRUE)
-        resist.names <-
-          gsub(pattern = "_jlResistMat.csv",
-               "",
-               x = list.files(resistance, pattern = "*_jlResistMat.csv"))
-        
-        
-        COEF.Table <- array()
-        for (i in 1:length(resist.mat)) {
-          cd.mat <- read.csv(resist.mat[i], header = F)
-          cd.l <- lower(cd.mat)
-          cd.l <- cd.l[cd.l != -1]
-          
-          scale.cd <- scale(cd.l, center = TRUE, scale = TRUE)
-          cs.unscale <- cd.l
-          
-          # scale.cd <- scale(cd.l[which(cd.l != -1)], center = TRUE, scale = TRUE)
-          # cs.unscale <- cd.l[which(cd.l != -1)]
-          
-          dat <- inputs
-          dat$cd <- scale.cd
-          
-          # # Assign value to layer
-          # cd <- assign(resist.names[i], value = inputs$cd)
-          
-          # Fit model
-          mod <- .rga_fit_mlpe(formula = formula,
-                               data = dat,
-                               REML = TRUE,
-                               ZZ = ZZ)
-          
-          
-          #   lFormula(formula,
-          #            data = inputs,
-          #            REML = TRUE)
-          # mod$reTrms$Zt <- ZZ
-          # dfun <- do.call(mkLmerDevfun, mod)
-          # opt <- optimizeLmer(dfun)
-          Mod.Summary <-
-            summary(mod)
-          COEF <- Mod.Summary$coefficients
-          if(nrow(COEF) > 2) {
-            row.names(COEF)[length(row.names(COEF))] <- resist.names[i]
-            
-          } else {
-            row.names(COEF) <- c("Intercept", resist.names[i])
-            
-          }
-          COEF.Table <- rbind(COEF.Table, COEF)
-        }
-      } else {
-        response <- genetic.dist
-        resist.mat <-
-          list.files(resistance, pattern = "*_distMat.csv", full.names = TRUE)
-        resist.names <-
-          gsub(pattern = "_distMat.csv",
-               "",
-               x = list.files(resistance, pattern = "*_distMat.csv"))
-        
-        if(length(agrep("_commuteDistance", resist.names)) > 0){
-          resist.names <- plyr::ldply(strsplit(resist.names, "_commuteDistance"))[,1]
-          
-        } else {
-          resist.names <- plyr::ldply(strsplit(resist.names, "_costDistance"))[,1]
-        }
-        
-        
-        COEF.Table <- array()
-        for (i in 1:length(resist.mat)) {
-          cd <- read.csv(resist.mat[i], header = F)
-          mm <- lower(cd)
-          # mm <- lower(cd)
-          m <- dim(cd)[1]
-          ID <- To.From.ID(m)
-          ZZ <- ZZ.mat(ID = ID)
-          cs.matrix <- scale(mm, center = TRUE, scale = TRUE)
-          cs.unscale <- mm
-          dat <- data.frame(ID, cs.matrix = cs.matrix, response = response)
-          dat <- .mlpe_attach_workflow_pairs(dat, ID)
-          formula <- .mlpe_formula_from_data(
-            data = dat,
-            response = "response",
-            predictor = "cs.matrix",
-            fallback = response ~ cs.matrix + (1 | pop1)
-          )
-          
-          # Assign value to layer
-          LAYER <- assign(resist.names[i], value = dat$cs.matrix)
-          
-          # Fit model
-          mod <- .rga_fit_mlpe(formula = formula,
-                               data = dat,
-                               ZZ = ZZ,
-                               REML = TRUE)
-          Mod.Summary <- summary(mod)
-          COEF <- Mod.Summary$coefficients
-          row.names(COEF) <- c("Intercept", resist.names[i])
-          COEF.Table <- rbind(COEF.Table, COEF)
-        }
-      }
-    } else {
-      if (method == "cs") {
-        response = genetic.dist
-        resist.mat <-
-          list.files(resistance, pattern = "*_csResistMat.csv", full.names = TRUE)
-        resist.names <-
-          gsub(pattern = "_csResistMat.csv",
-               "",
-               x = list.files(resistance, pattern = "*_csResistMat.csv"))
-        COEF.Table <- array()
-        for (i in 1:length(resist.mat)) {
-          cd <- read.csv(resist.mat[i], header = F)
-          mm <- lower(cd)
-          # mm <- lower(cd)
-          m <- dim(cd)[1]
-          ID <- To.From.ID(m)
-          ZZ <- ZZ.mat(ID = ID)
-          cs.matrix <- scale(mm, center = TRUE, scale = TRUE)
-          cs.unscale <- mm
-          dat <- data.frame(ID, cs.matrix = cs.matrix, response = response)
-          dat <- .mlpe_attach_workflow_pairs(dat, ID)
-          formula <- .mlpe_formula_from_data(
-            data = dat,
-            response = "response",
-            predictor = "cs.matrix",
-            fallback = response ~ cs.matrix + (1 | pop1)
-          )
-          
-          # Assign value to layer
-          LAYER <- assign(resist.names[i], value = dat$cs.matrix)
-          
-          # Fit model
-          mod <- .rga_fit_mlpe(formula = formula,
-                               data = dat,
-                               ZZ = ZZ,
-                               REML = TRUE)
-          Mod.Summary <- summary(mod)
-          COEF <- Mod.Summary$coefficients
-          row.names(COEF) <- c("Intercept", resist.names[i])
-          COEF.Table <- rbind(COEF.Table, COEF)
-        }
-      } else if(method == "jl") {
-        response <- genetic.dist
-        resist.mat <-
-          list.files(resistance, pattern = "*_jlResistMat.csv", full.names = TRUE)
-        resist.names <-
-          gsub(pattern = "_jlResistMat.csv",
-               "",
-               x = list.files(resistance, pattern = "*_jlResistMat.csv"))
-        
-        
-        COEF.Table <- array()
-        for (i in 1:length(resist.mat)) {
-          cd <- read.csv(resist.mat[i], header = F)
-          mm <- lower(cd)
-          # mm <- lower(cd)
-          m <- dim(cd)[1]
-          ID <- To.From.ID(m)
-          ZZ <- ZZ.mat(ID = ID)
-          cs.matrix <- scale(mm, center = TRUE, scale = TRUE)
-          cs.unscale <- mm
-          dat <- data.frame(ID, cs.matrix = cs.matrix, response = response)
-          dat <- .mlpe_attach_workflow_pairs(dat, ID)
-          formula <- .mlpe_formula_from_data(
-            data = dat,
-            response = "response",
-            predictor = "cs.matrix",
-            fallback = response ~ cs.matrix + (1 | pop1)
-          )
-          
-          # Assign value to layer
-          LAYER <- assign(resist.names[i], value = dat$cs.matrix)
-          
-          # Fit model
-          mod <- .rga_fit_mlpe(formula = formula,
-                               data = dat,
-                               ZZ = ZZ,
-                               REML = TRUE)
-          Mod.Summary <- summary(mod)
-          COEF <- Mod.Summary$coefficients
-          row.names(COEF) <- c("Intercept", resist.names[i])
-          COEF.Table <- rbind(COEF.Table, COEF)
-        }
-      } else {
-        response <- genetic.dist
-        resist.mat <-
-          list.files(resistance, pattern = "*_distMat.csv", full.names = TRUE)
-        resist.names <-
-          gsub(pattern = "_distMat.csv",
-               "",
-               x = list.files(resistance, pattern = "*_distMat.csv"))
-        
-        if(length(agrep("_commuteDistance", resist.names)) > 0){
-          resist.names <- plyr::ldply(strsplit(resist.names, "_commuteDistance"))[,1]
-          
-        } else {
-          resist.names <- plyr::ldply(strsplit(resist.names, "_costDistance"))[,1]
-        }
-        
-        
-        COEF.Table <- array()
-        for (i in 1:length(resist.mat)) {
-          cd <- read.csv(resist.mat[i], header = F)
-          mm <- lower(cd)
-          # mm <- lower(cd)
-          m <- dim(cd)[1]
-          ID <- To.From.ID(m)
-          ZZ <- ZZ.mat(ID = ID)
-          cs.matrix <- scale(mm, center = TRUE, scale = TRUE)
-          cs.unscale <- mm
-          dat <- cbind(ID, cs.matrix, response)
-          
-          # Assign value to layer
-          LAYER <- assign(resist.names[i], value = dat$cs.matrix)
-          
-          # Fit model
-          mod <-
-            lme4::lFormula(response ~ LAYER + (1 | pop1),
-                           data = dat,
+    response <- genetic.dist
+    files <- .mlpe_coef_files(resistance = resistance, method = method)
+    COEF.Table <- NULL
+
+    for (i in seq_along(files$paths)) {
+      fit_input <- .mlpe_coef_prepare_fit(
+        file_data = .mlpe_coef_read_file(files$paths[i]),
+        response = response,
+        formula = formula,
+        inputs = inputs,
+        dat = dat,
+        ID = ID,
+        ZZ = ZZ
+      )
+
+      mod <- .rga_fit_mlpe(formula = fit_input$formula,
+                           data = fit_input$data,
+                           ZZ = fit_input$ZZ,
                            REML = TRUE)
-          mod$reTrms$Zt <- ZZ
-          dfun <- do.call(lme4::mkLmerDevfun, mod)
-          opt <- lme4::optimizeLmer(dfun)
-          Mod.Summary <-
-            summary(lme4::mkMerMod(environment(dfun), opt, mod$reTrms, fr = mod$fr))
-          COEF <- Mod.Summary$coefficients
-          row.names(COEF) <- c("Intercept", resist.names[i])
-          COEF.Table <- rbind(COEF.Table, COEF)
-        }
-      }
+
+      COEF <- .mlpe_coef_label_rows(summary(mod)$coefficients, files$names[i])
+      COEF.Table <- rbind(COEF.Table, COEF)
     }
-    
-    
-    
-    
-    if (is.null(out.dir)) {
-      COEF.Table <- (COEF.Table[-1, ])
-    } else {
-      COEF.Table <- COEF.Table[-1, ]
+
+    if (!is.null(out.dir)) {
       write.table(
         COEF.Table,
         file = paste0(out.dir, "MLPE_coeff_Table.csv"),
@@ -469,4 +357,6 @@ MLPE.lmm_coef <-
       )
       return(COEF.Table)
     }
+
+    COEF.Table
   }

@@ -256,115 +256,38 @@ jl.prep <- function(n.Pops,
 
   suppressWarnings(ZZ <- ZZ.mat(ID))
 
-  # Build data frame and formula ----------------------------------------------
-  fmla <- formula
-  df   <- NULL
-
-  if (!is.null(response)) {
-    if (!is.null(covariates)) {
-      if (!is.null(pop2ind)) {
-        keep.vec  <- expand.keep(pop2ind)
-        gd.mat    <- matrix(0, n.Pops, n.Pops)
-        cov.list  <- lapply(seq_len(ncol(covariates)), function(i) {
-          mat <- gd.mat
-          mat[lower.tri(mat)] <- covariates[, i]
-          expand.mat(mat, pop2ind)
-        })
-        names(cov.list) <- names(covariates)
-        cov.df    <- as.data.frame(cov.list)
-        covariates <- cov.df
-        response  <- response[keep.vec == 1]
-
-        if (!is.null(nb)) {
-          df <- data.frame(gd = response, cov.df,
-                           pop = ID$pop, grp = ID$pop1.pop,
-                           cor.grp = ID$cor.grp)
-        } else {
-          df <- data.frame(gd = response, cov.df,
-                           pop = ID$pop, grp = ID$pop1.pop)
-        }
-      } else {
-        if (!is.null(nb)) {
-          df <- data.frame(gd = response, covariates,
-                           pop = ID$pop1, cor.grp = ID$cor.grp)
-        } else {
-          df <- data.frame(gd = response, covariates, pop = ID$pop1)
-        }
-      }
-    } else {
-      if (!is.null(pop2ind)) {
-        keep.vec <- expand.keep(pop2ind)
-        response <- response[keep.vec == 1]
-        if (!is.null(nb)) {
-          df <- data.frame(gd = response, pop = ID$pop,
-                           grp = ID$pop1.pop, cor.grp = ID$cor.grp)
-        } else {
-          df <- data.frame(gd = response, pop = ID$pop, grp = ID$pop1.pop)
-        }
-      } else {
-        if (!is.null(nb)) {
-          df <- data.frame(gd = response, pop = ID$pop1, cor.grp = ID$cor.grp)
-        } else {
-          df <- data.frame(gd = response, pop = ID$pop1)
-        }
-      }
-    }
-  }
-
-  # Formula
-  if (!is.null(fmla)) {
-    if (!is.null(pop2ind)) {
-      if (!is.null(nb)) {
-        fmla <- update(fmla, gd ~ . + cd + (1 | pop) + (1 | grp) + (1 | cor.grp))
-      } else {
-        fmla <- update(fmla, gd ~ . + cd + (1 | pop) + (1 | grp))
-      }
-    } else {
-      if (!is.null(nb)) {
-        fmla <- update(fmla, gd ~ . + cd + (1 | pop) + (1 | cor.grp))
-      } else {
-        fmla <- update(fmla, gd ~ . + cd + (1 | pop))
-      }
-    }
-  } else {
-    if (!is.null(pop2ind)) {
-      fmla <- if (!is.null(nb)) {
-        gd ~ cd + (1 | pop) + (1 | grp) + (1 | cor.grp)
-      } else {
-        gd ~ cd + (1 | pop) + (1 | grp)
-      }
-    } else {
-      fmla <- if (!is.null(nb)) {
-        gd ~ cd + (1 | pop) + (1 | cor.grp)
-      } else {
-        gd ~ cd + (1 | pop)
-      }
-    }
-  }
-
   # Pairs to include ----------------------------------------------------------
   pairs_to_include.file <- NULL
-  keep                  <- pairs_to_include
-  if (is.null(keep)) keep <- rep(1L, nrow(ID))
+  keep <- if (is.null(pairs_to_include)) {
+    rep(1L, nrow(ID))
+  } else {
+    as.integer(.mlpe_normalize_keep(pairs_to_include,
+                                    n = nrow(ID),
+                                    arg = "pairs_to_include"))
+  }
 
-  ID.keep          <- ID
-  covariates.keep  <- covariates
-  ZZ.keep          <- ZZ
-  response.keep    <- response
+  response.all   <- response
+  covariates.all <- covariates
+
+  if (!is.null(response.all)) {
+    response.all <- .jl_prepare_workflow_response(response.all, pop2ind = pop2ind)
+    covariates.all <- .jl_prepare_workflow_covariates(covariates.all,
+                                                      n.Pops = n.Pops,
+                                                      pop2ind = pop2ind)
+  }
+
+  ID.keep         <- ID[keep == 1L, , drop = FALSE]
+  ZZ.keep         <- .jl_subset_workflow_ZZ(ZZ, keep = keep)
+  response.keep   <- if (!is.null(response.all)) response.all[keep == 1L] else NULL
+  covariates.keep <- .jl_subset_workflow_covariates(covariates.all, keep = keep)
+  df              <- .jl_build_workflow_df(response = response.all,
+                                           covariates = covariates.all,
+                                           ID = ID,
+                                           keep = keep)
+  fmla            <- .jl_workflow_formula(formula = formula, ID = ID.keep)
 
   if (!is.null(pairs_to_include)) {
-    keep    <- pairs_to_include
-    df      <- df[keep == 1, , drop = FALSE]
-    ZZ.keep <- ZZ[, keep == 1, drop = FALSE]
-    pop     <- ID$pop1[keep == 1]
-    ZZ.keep <- ZZ.keep[rownames(ZZ.keep) %in% unique(as.character(pop)), , drop = FALSE]
-
-    response.keep   <- response[keep == 1]
-    covariates.keep <- if (!is.null(covariates)) covariates[keep == 1, , drop = FALSE] else NULL
-    ID.keep         <- ID[keep == 1, , drop = FALSE]
-
-    keep.id <- ID[keep == 1, , drop = FALSE]
-    names(keep.id) <- c("mode", "include")
+    keep.id <- .jl_pairs_to_include_df(ID.keep)
     write.table(keep.id,
                 file      = paste0(td, "include_pairs.txt"),
                 col.names = TRUE,
@@ -374,9 +297,14 @@ jl.prep <- function(n.Pops,
   }
 
   # Check slope ---------------------------------------------------------------
-  if (!is.null(response) && !is.null(cs_coords)) {
-    cd  <- c(dist(cs_coords))[keep == 1]
-    m   <- lm(gd ~ cd, data = df)
+  if (!is.null(df) && !is.null(cs_coords)) {
+    slope.df <- data.frame(
+      gd = df$gd,
+      cd = .jl_site_distance_vector(cs_coords,
+                                    pop2ind = pop2ind,
+                                    keep = keep)
+    )
+    m <- lm(gd ~ cd, data = slope.df)
     if (coef(m)[2] < 0) {
       warning(
         "Genetic distance decreases with Euclidean distance. ",
@@ -384,10 +312,6 @@ jl.prep <- function(n.Pops,
         "Consider subtracting your values from 1 to reverse the relationship."
       )
     }
-  }
-
-  if (!is.null(df)) {
-    df <- .mlpe_attach_workflow_pairs(df, ID.keep)
   }
 
   # Return --------------------------------------------------------------------
@@ -414,13 +338,165 @@ jl.prep <- function(n.Pops,
     silent                = silent,
     scratch               = scratch,
     keep                  = keep,
-    response.all          = response,
+    response.all          = response.all,
     ID.all                = ID,
     ZZ.all                = ZZ,
-    covariates.all        = covariates,
+    covariates.all        = covariates.all,
     rm.files              = rm.files,
     opt.input             = "jl"
   )
+}
+
+
+.jl_prepare_workflow_response <- function(response, pop2ind = NULL) {
+  if (is.null(response) || is.null(pop2ind)) {
+    return(response)
+  }
+
+  response[expand.keep(pop2ind) == 1]
+}
+
+
+.jl_prepare_workflow_covariates <- function(covariates,
+                                            n.Pops,
+                                            pop2ind = NULL) {
+  if (is.null(covariates) || is.null(pop2ind)) {
+    return(covariates)
+  }
+
+  gd.mat <- matrix(0, n.Pops, n.Pops)
+  cov.list <- lapply(seq_len(ncol(covariates)), function(i) {
+    mat <- gd.mat
+    mat[lower.tri(mat)] <- covariates[, i]
+    expand.mat(mat, pop2ind)
+  })
+
+  names(cov.list) <- names(covariates)
+  as.data.frame(cov.list, stringsAsFactors = FALSE)
+}
+
+
+.jl_subset_workflow_covariates <- function(covariates, keep) {
+  if (is.null(covariates)) {
+    return(NULL)
+  }
+
+  out <- covariates[keep == 1L, , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+
+.jl_legacy_workflow_terms <- function(ID) {
+  out <- list()
+
+  if (all(c("pop1.ind", "pop2.ind", "pop1.pop", "pop2.pop", "pop") %in% names(ID))) {
+    out$pop <- ID$pop
+    out$grp <- ID$pop1.pop
+
+    if ("cor.grp" %in% names(ID)) {
+      out$cor.grp <- ID$cor.grp
+    }
+
+    return(out)
+  }
+
+  if (all(c("pop1", "pop2") %in% names(ID))) {
+    out$pop <- ID$pop1
+
+    if ("cor.grp" %in% names(ID)) {
+      out$cor.grp <- ID$cor.grp
+    }
+  }
+
+  out
+}
+
+
+.jl_build_workflow_df <- function(response,
+                                  covariates,
+                                  ID,
+                                  keep) {
+  if (is.null(response)) {
+    return(NULL)
+  }
+
+  args <- c(list(response = response,
+                 pairs = ID,
+                 keep = keep),
+            if (is.null(covariates)) list() else as.list(covariates))
+  pair_df <- do.call(mlpe_data, args)
+  ID.keep <- pair_df[, names(ID), drop = FALSE]
+
+  df <- data.frame(gd = pair_df$response, stringsAsFactors = FALSE)
+
+  if (!is.null(covariates)) {
+    df <- cbind(df, pair_df[, names(covariates), drop = FALSE])
+  }
+
+  legacy_terms <- .jl_legacy_workflow_terms(ID.keep)
+  for (nm in names(legacy_terms)) {
+    df[[nm]] <- legacy_terms[[nm]]
+  }
+
+  .mlpe_attach_workflow_pairs(df, ID.keep)
+}
+
+
+.jl_workflow_formula <- function(formula = NULL, ID) {
+  pair_stub <- .mlpe_attach_workflow_pairs(
+    data.frame(.jl_row = seq_len(nrow(ID))),
+    ID
+  )
+  pair_terms <- attr(pair_stub, "mlpe_pairs", exact = TRUE)
+
+  if (is.null(formula)) {
+    return(
+      .mlpe_formula_from_data(pair_stub,
+                              response = "gd",
+                              predictor = "cd",
+                              fallback = gd ~ cd + (1 | pop))
+    )
+  }
+
+  rhs <- c(".", "cd")
+  if (is.list(pair_terms) && length(pair_terms) > 0L) {
+    rhs <- c(rhs, sprintf("(1 | %s)", names(pair_terms)))
+  }
+
+  update(formula, as.formula(paste("gd ~", paste(rhs, collapse = " + "))))
+}
+
+
+.jl_subset_workflow_ZZ <- function(ZZ, keep) {
+  if (all(keep == 1L)) {
+    return(ZZ)
+  }
+
+  ZZ.keep <- ZZ[, keep == 1L, drop = FALSE]
+  keep_rows <- Matrix::rowSums(ZZ.keep != 0) > 0
+  Matrix::drop0(ZZ.keep[keep_rows, , drop = FALSE])
+}
+
+
+.jl_pairs_to_include_df <- function(ID) {
+  if (all(c("pop1.ind", "pop2.ind") %in% names(ID))) {
+    keep.id <- ID[, c("pop1.ind", "pop2.ind"), drop = FALSE]
+  } else {
+    keep.id <- ID[, c("pop1", "pop2"), drop = FALSE]
+  }
+
+  names(keep.id) <- c("mode", "include")
+  keep.id
+}
+
+
+.jl_site_distance_vector <- function(cs_coords,
+                                     pop2ind = NULL,
+                                     keep) {
+  cd.mat <- as.matrix(stats::dist(cs_coords))
+  cd <- if (is.null(pop2ind)) lower(cd.mat) else expand.mat(cd.mat, pop2ind)
+  cd[keep == 1L]
 }
 
 # Null-coalescing operator (unexported helper)
