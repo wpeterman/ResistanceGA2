@@ -12,7 +12,7 @@ find_julia_bindir <- function() {
 
   if (.Platform$OS.type == "windows") {
     where_hits <- tryCatch(
-      system2("where.exe", "julia", stdout = TRUE, stderr = FALSE),
+      suppressWarnings(system2("where.exe", "julia", stdout = TRUE, stderr = FALSE)),
       error = function(e) character()
     )
     candidates <- c(candidates, where_hits)
@@ -282,6 +282,103 @@ test_that("jl.prep keeps shared pair metadata aligned for pop2ind filtering", {
   expect_equal(jl_inputs$ID, expected_pairs[, names(jl_inputs$ID), drop = FALSE])
   expect_equal(jl_inputs$response, expected_pairs$response)
   expect_equal(jl_inputs$df$gd, expected_pairs$response)
+})
+
+test_that("jl.prep expands pop2ind covariates through shared pair metadata", {
+  pts <- terra::vect(
+    matrix(c(0, 0,
+             1, 0,
+             6, 0), ncol = 2, byrow = TRUE),
+    type = "points"
+  )
+  pop2ind <- c(2L, 1L, 2L)
+  response <- seq_len(choose(sum(pop2ind), 2L)) / 10
+  keep <- c(1L, 0L, 1L, 1L, 0L, 1L, 1L, 0L)
+  covariates <- data.frame(elev = c(10, 20, 30))
+
+  jl_inputs <- suppressWarnings(
+    with_mocked_julia_ready(
+      ResistanceGA2::jl.prep(
+        n.Pops = 3,
+        response = response,
+        CS_Point.File = pts,
+        covariates = covariates,
+        formula = response ~ elev,
+        JULIA_HOME = tempdir(),
+        pop2ind = pop2ind,
+        pairs_to_include = keep,
+        nb = 1.1,
+        run_test = FALSE,
+        silent = TRUE
+      )
+    )
+  )
+
+  expected_cov <- ResistanceGA2:::expand.mat(
+    c(10, 20, 30),
+    pop2ind
+  )[keep == 1L]
+  expected_pairs <- ResistanceGA2::mlpe_data(
+    response = jl_inputs$response.all,
+    elev = jl_inputs$covariates.all$elev,
+    pairs = jl_inputs$ID.all,
+    keep = keep
+  )
+  include_pairs <- utils::read.table(jl_inputs$pairs_to_include, header = TRUE)
+  formula_text <- paste(deparse(jl_inputs$formula), collapse = " ")
+
+  expect_equal(jl_inputs$covariates.all$elev, ResistanceGA2:::expand.mat(c(10, 20, 30), pop2ind))
+  expect_equal(jl_inputs$covariates$elev, expected_cov)
+  expect_equal(jl_inputs$df$elev, expected_pairs$elev)
+  expect_equal(jl_inputs$ID, expected_pairs[, names(jl_inputs$ID), drop = FALSE])
+  expect_named(attr(jl_inputs$df, "mlpe_pairs"), c("pop", "grp", "cor.grp"))
+  expect_named(include_pairs, c("mode", "include"))
+  expect_equal(nrow(include_pairs), sum(keep))
+  expect_match(formula_text, "elev")
+  expect_match(formula_text, "cd")
+  expect_match(formula_text, "pop")
+  expect_match(formula_text, "grp")
+  expect_match(formula_text, "cor\\.grp")
+})
+
+test_that("jl.prep validates pop2ind response and covariate lengths before expansion", {
+  pts <- terra::vect(
+    matrix(c(0, 0,
+             1, 0,
+             6, 0), ncol = 2, byrow = TRUE),
+    type = "points"
+  )
+
+  expect_error(
+    with_mocked_julia_ready(
+      ResistanceGA2::jl.prep(
+        n.Pops = 3,
+        response = seq_len(3),
+        CS_Point.File = pts,
+        JULIA_HOME = tempdir(),
+        pop2ind = c(2L, 1L, 2L),
+        run_test = FALSE
+      )
+    ),
+    "'response' must have length 10",
+    fixed = TRUE
+  )
+
+  expect_error(
+    with_mocked_julia_ready(
+      ResistanceGA2::jl.prep(
+        n.Pops = 3,
+        response = seq_len(10),
+        CS_Point.File = pts,
+        covariates = data.frame(elev = seq_len(10)),
+        JULIA_HOME = tempdir(),
+        pop2ind = c(2L, 1L, 2L),
+        run_test = FALSE
+      )
+    ),
+    "'covariates' must have 3 rows",
+    fixed = TRUE
+  )
 })
 
 test_that("Run_CS.jl returns a full matrix with excluded pairs marked -1", {

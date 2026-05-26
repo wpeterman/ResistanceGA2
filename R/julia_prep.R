@@ -105,9 +105,11 @@ jl.prep <- function(n.Pops,
   if (!is.null(covariates) && !is.data.frame(covariates)) {
     stop("'covariates' must be a data frame.")
   }
-  if (!is.null(covariates) && !is.null(response) &&
-      nrow(covariates) != length(response)) {
-    stop("'response' and 'covariates' must have the same number of observations.")
+  if (!is.null(response)) {
+    .jl_validate_workflow_lengths(response = response,
+                                  covariates = covariates,
+                                  n.Pops = n.Pops,
+                                  pop2ind = pop2ind)
   }
   cs_points <- .validate_spatvector_points(CS_Point.File, arg = "CS_Point.File")
 
@@ -355,6 +357,33 @@ jl.prep <- function(n.Pops,
     rm.files              = rm.files,
     opt.input             = "jl"
   )
+}
+
+
+.jl_validate_workflow_lengths <- function(response,
+                                          covariates = NULL,
+                                          n.Pops,
+                                          pop2ind = NULL) {
+  response_n <- if (is.null(pop2ind)) {
+    choose(n.Pops, 2L)
+  } else {
+    choose(sum(pop2ind), 2L)
+  }
+
+  if (length(response) != response_n) {
+    stop("'response' must have length ", response_n, ".")
+  }
+
+  if (is.null(covariates)) {
+    return(invisible(TRUE))
+  }
+
+  covariate_n <- choose(n.Pops, 2L)
+  if (nrow(covariates) != covariate_n) {
+    stop("'covariates' must have ", covariate_n, " rows.")
+  }
+
+  invisible(TRUE)
 }
 
 

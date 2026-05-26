@@ -1,22 +1,14 @@
-ResistanceGA2 1.1.22
----------
-* Added min.max_dist support in gdist.prep() using the selected-pair keep-vector workflow
-* Added a local-only future_dev_ideas.md planning note to .gitignore so future methodological ideas can be kept in the repo workspace without being tracked
-
-ResistanceGA2 1.1.21
----------
-* Added graph_to_keep() to convert population graphs, adjacency matrices, or edge lists into pair-pruning vectors for gdist.prep() and jl.prep()
-* Documented graph-based pair pruning in the gdistance and Julia prep helpers
-
-ResistanceGA2 1.1.20
----------
-* Updated README and workflow vignettes to demonstrate recommend_commute_settings() for choosing commute-distance optimization settings
-
 ResistanceGA2 1.1.19
 ---------
 * Routed jl.prep kept-pair outputs more directly through the shared MLPE pair-metadata workflow while preserving legacy return objects
 * Added benchmark-based recommend_commute_settings() guidance for choosing exact versus aggregate commute-distance settings
 * Added focused regression coverage for jl.prep pop2ind/pairs_to_include alignment and commute recommendation thresholds
+* Updated README and workflow vignettes to demonstrate recommend_commute_settings() for choosing commute-distance optimization settings
+* Added graph_to_keep() to convert population graphs, adjacency matrices, or edge lists into pair-pruning vectors for gdist.prep() and jl.prep()
+* Documented graph-based pair pruning in the gdistance and Julia prep helpers
+* Added min.max_dist support in gdist.prep() using the selected-pair keep-vector workflow
+* Expanded jl.prep() population-level covariates for pop2ind workflows before applying selected-pair filters
+* Added a local-only future_dev_ideas.md planning note to .gitignore so future methodological ideas can be kept in the repo workspace without being tracked
 
 ResistanceGA2 1.1.18
 ---------
