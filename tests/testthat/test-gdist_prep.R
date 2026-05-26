@@ -158,15 +158,61 @@ test_that("gdist.prep errors on mismatched response and covariates lengths", {
   )
 })
 
-test_that("gdist.prep errors on unsupported min.max_dist", {
-  coords <- make_points(10)
-  gd     <- make_gd(10)
+test_that("gdist.prep min.max_dist keeps inclusive distance bounds", {
+  coords <- matrix(c(0, 0,
+                     1, 0,
+                     3, 0,
+                     6, 0), ncol = 2, byrow = TRUE)
+  pts <- terra::vect(coords, type = "points")
+  response <- seq_len(choose(4, 2))
+
+  out <- gdist.prep(
+    n.Pops = 4,
+    response = response,
+    samples = pts,
+    method = "costDistance",
+    min.max_dist = c(2, 3)
+  )
+
+  expected_keep <- as.integer(c(1, 3, 6, 2, 5, 3) >= 2 &
+                                c(1, 3, 6, 2, 5, 3) <= 3)
+
+  expect_identical(out$keep, expected_keep)
+  expect_equal(ncol(out$ZZ), sum(expected_keep))
+  expect_equal(nrow(out$df), length(response))
+})
+
+test_that("gdist.prep min.max_dist intersects explicit keep", {
+  coords <- matrix(c(0, 0,
+                     1, 0,
+                     3, 0,
+                     6, 0), ncol = 2, byrow = TRUE)
+  pts <- terra::vect(coords, type = "points")
+  response <- seq_len(choose(4, 2))
+  keep <- c(1L, 1L, 0L, 0L, 1L, 1L)
+
+  out <- gdist.prep(
+    n.Pops = 4,
+    response = response,
+    samples = pts,
+    method = "costDistance",
+    min.max_dist = c(2, 3),
+    keep = keep
+  )
+
+  expect_identical(out$keep, c(0L, 1L, 0L, 0L, 0L, 1L))
+  expect_equal(ncol(out$ZZ), 2L)
+})
+
+test_that("gdist.prep validates min.max_dist", {
+  coords <- make_points(4)
   expect_error(
-    suppressWarnings(
-      gdist.prep(n.Pops = 10, response = gd, samples = coords,
-                 min.max_dist = c(0, 50))
-    ),
-    "not yet supported"
+    gdist.prep(n.Pops = 4, samples = coords, min.max_dist = c(3, 2)),
+    "minimum"
+  )
+  expect_error(
+    gdist.prep(n.Pops = 4, samples = coords, min.max_dist = c(1, NA)),
+    "numeric vector of length 2"
   )
 })
 

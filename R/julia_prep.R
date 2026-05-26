@@ -18,7 +18,9 @@
 #' @param Neighbor.Connect Connectivity scheme for Circuitscape: 4 or 8
 #'   (Default = 8).
 #' @param pairs_to_include Integer vector of 1 (keep) or 0 (drop) for each
-#'   pairwise observation. Default = \code{NULL} (use all pairs).
+#'   pairwise observation. Use \code{\link{graph_to_keep}} to derive this from
+#'   a pruned population graph, adjacency matrix, or edge list. Default =
+#'   \code{NULL} (use all pairs).
 #' @param pop2ind Integer vector giving the number of sampled individuals per
 #'   population. Default = \code{NULL}.
 #' @param nb Maximum distance (in coordinate units) for treating locations as
@@ -276,15 +278,23 @@ jl.prep <- function(n.Pops,
                                                       pop2ind = pop2ind)
   }
 
-  ID.keep         <- ID[keep == 1L, , drop = FALSE]
+  pair_data <- .jl_workflow_pair_data(response = response.all,
+                                      covariates = covariates.all,
+                                      ID = ID,
+                                      keep = keep)
+  ID.keep         <- .jl_workflow_kept_id(ID = ID,
+                                          keep = keep,
+                                          pair_data = pair_data)
   ZZ.keep         <- .jl_subset_workflow_ZZ(ZZ, keep = keep)
-  response.keep   <- if (!is.null(response.all)) response.all[keep == 1L] else NULL
-  covariates.keep <- .jl_subset_workflow_covariates(covariates.all, keep = keep)
-  df              <- .jl_build_workflow_df(response = response.all,
-                                           covariates = covariates.all,
-                                           ID = ID,
-                                           keep = keep)
-  fmla            <- .jl_workflow_formula(formula = formula, ID = ID.keep)
+  response.keep   <- .jl_workflow_kept_response(pair_data = pair_data)
+  covariates.keep <- .jl_workflow_kept_covariates(covariates = covariates.all,
+                                                  keep = keep,
+                                                  pair_data = pair_data)
+  df              <- .jl_build_workflow_df(pair_data = pair_data,
+                                           ID = ID.keep)
+  fmla            <- .jl_workflow_formula(formula = formula,
+                                          data = df,
+                                          ID = ID.keep)
 
   if (!is.null(pairs_to_include)) {
     keep.id <- .jl_pairs_to_include_df(ID.keep)
@@ -387,6 +397,57 @@ jl.prep <- function(n.Pops,
 }
 
 
+.jl_workflow_pair_data <- function(response,
+                                   covariates,
+                                   ID,
+                                   keep) {
+  if (is.null(response)) {
+    return(NULL)
+  }
+
+  args <- c(list(response = response,
+                 pairs = ID,
+                 keep = keep),
+            if (is.null(covariates)) list() else as.list(covariates))
+  do.call(mlpe_data, args)
+}
+
+
+.jl_workflow_kept_id <- function(ID,
+                                 keep,
+                                 pair_data = NULL) {
+  if (!is.null(pair_data)) {
+    return(pair_data[, names(ID), drop = FALSE])
+  }
+
+  ID[keep == 1L, , drop = FALSE]
+}
+
+
+.jl_workflow_kept_response <- function(pair_data = NULL) {
+  if (is.null(pair_data)) {
+    return(NULL)
+  }
+
+  pair_data$response
+}
+
+
+.jl_workflow_kept_covariates <- function(covariates,
+                                         keep,
+                                         pair_data = NULL) {
+  if (is.null(covariates)) {
+    return(NULL)
+  }
+
+  if (is.null(pair_data)) {
+    return(.jl_subset_workflow_covariates(covariates, keep = keep))
+  }
+
+  pair_data[, names(covariates), drop = FALSE]
+}
+
+
 .jl_legacy_workflow_terms <- function(ID) {
   out <- list()
 
@@ -413,46 +474,43 @@ jl.prep <- function(n.Pops,
 }
 
 
-.jl_build_workflow_df <- function(response,
-                                  covariates,
-                                  ID,
-                                  keep) {
-  if (is.null(response)) {
+.jl_build_workflow_df <- function(pair_data,
+                                  ID) {
+  if (is.null(pair_data)) {
     return(NULL)
   }
 
-  args <- c(list(response = response,
-                 pairs = ID,
-                 keep = keep),
-            if (is.null(covariates)) list() else as.list(covariates))
-  pair_df <- do.call(mlpe_data, args)
-  ID.keep <- pair_df[, names(ID), drop = FALSE]
+  covariate_names <- setdiff(names(pair_data), c(names(ID), "response"))
+  df <- data.frame(gd = pair_data$response, stringsAsFactors = FALSE)
 
-  df <- data.frame(gd = pair_df$response, stringsAsFactors = FALSE)
-
-  if (!is.null(covariates)) {
-    df <- cbind(df, pair_df[, names(covariates), drop = FALSE])
+  if (length(covariate_names) > 0L) {
+    df <- cbind(df, pair_data[, covariate_names, drop = FALSE])
   }
 
-  legacy_terms <- .jl_legacy_workflow_terms(ID.keep)
+  legacy_terms <- .jl_legacy_workflow_terms(ID)
   for (nm in names(legacy_terms)) {
     df[[nm]] <- legacy_terms[[nm]]
   }
 
-  .mlpe_attach_workflow_pairs(df, ID.keep)
+  .mlpe_attach_workflow_pairs(df, ID)
 }
 
 
-.jl_workflow_formula <- function(formula = NULL, ID) {
-  pair_stub <- .mlpe_attach_workflow_pairs(
-    data.frame(.jl_row = seq_len(nrow(ID))),
-    ID
-  )
-  pair_terms <- attr(pair_stub, "mlpe_pairs", exact = TRUE)
+.jl_workflow_formula <- function(formula = NULL,
+                                 data = NULL,
+                                 ID = NULL) {
+  pair_data <- data
+  if (is.null(pair_data)) {
+    pair_data <- .mlpe_attach_workflow_pairs(
+      data.frame(.jl_row = seq_len(nrow(ID))),
+      ID
+    )
+  }
+  pair_terms <- attr(pair_data, "mlpe_pairs", exact = TRUE)
 
   if (is.null(formula)) {
     return(
-      .mlpe_formula_from_data(pair_stub,
+      .mlpe_formula_from_data(pair_data,
                               response = "gd",
                               predictor = "cd",
                               fallback = gd ~ cd + (1 | pop))

@@ -14,3 +14,5 @@ vignettes/*.pdf
 /doc/
 /Meta/
 data-raw/generated/
+/future_dev_ideas.md
+.positai

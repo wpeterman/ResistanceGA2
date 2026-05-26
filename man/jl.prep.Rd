@@ -50,7 +50,9 @@ locations.}
 (Default = 8).}
 
 \item{pairs_to_include}{Integer vector of 1 (keep) or 0 (drop) for each
-pairwise observation. Default = \code{NULL} (use all pairs).}
+pairwise observation. Use \code{\link{graph_to_keep}} to derive this from
+a pruned population graph, adjacency matrix, or edge list. Default =
+\code{NULL} (use all pairs).}
 
 \item{pop2ind}{Integer vector giving the number of sampled individuals per
 population. Default = \code{NULL}.}

@@ -243,6 +243,27 @@ For Julia/Circuitscape, replace `gdist.prep()` with `jl.prep()` and `gdist.input
 
 `commuteDistance` is the closest gdistance analog to Circuitscape's resistance distance. For iterative optimization over large landscapes or many sample populations, gdistance is typically faster. Use Julia/Circuitscape when you need Circuitscape-matched output or cumulative current maps.
 
+If you are unsure whether to keep exact `commuteDistance()` runs or use the aggregate approximation during optimization, start with `recommend_commute_settings()`:
+
+```r
+commute_plan <- recommend_commute_settings(
+  raster  = subset(surfaces, "continuous"),
+  n.Pops  = nrow(samples),
+  keep    = NULL
+)
+
+commute_plan$rationale
+
+gdist_inputs <- gdist.prep(
+  n.Pops         = nrow(samples),
+  response       = lower(as.matrix(dist(samples[, 2:3]))),
+  samples        = pts_small,
+  method         = "commuteDistance",
+  commute.approx = commute_plan$commute.approx,
+  approx.factor  = commute_plan$approx.factor
+)
+```
+
 ---
 
 ## Vignettes

@@ -286,6 +286,32 @@ The `method` argument selects between:
 - **`"costDistance"`**: Dijkstra's least-cost path algorithm. Faster; analogous to the least-cost corridor concept.
 - **`"commuteDistance"`**: Random-walk commute time. Slower but conceptually closer to Circuitscape's effective resistance.
 
+If you want a quick benchmark-based recommendation for commute settings before
+you call `gdist.prep()`, use `recommend_commute_settings()`:
+
+```{r commute-recommendation}
+commute_plan <- recommend_commute_settings(
+  raster = terra::subset(surfaces, "continuous"),
+  n.Pops = nrow(samples)
+)
+
+commute_plan[c("commute.approx", "approx.factor", "benchmark_band")]
+commute_plan$rationale
+```
+
+You can then pass the recommendation directly into `gdist.prep()`:
+
+```{r gdist-commute-prep, eval=FALSE}
+commute_inputs <- gdist.prep(
+  n.Pops         = nrow(samples),
+  response       = lower(as.matrix(dist(samples[, 2:3]))),
+  samples        = pts_small,
+  method         = "commuteDistance",
+  commute.approx = commute_plan$commute.approx,
+  approx.factor  = commute_plan$approx.factor
+)
+```
+
 ### Using Julia / Circuitscape
 
 For Circuitscape-based distances, use `jl.prep()`. This requires a working Julia installation with `Circuitscape.jl`. See the `Julia_Guide` vignette for full setup instructions.

@@ -53,14 +53,16 @@ equivalent to Circuitscape resistance distance) or \code{'costDistance'}
 (least-cost path distance). See \code{\link[gdistance]{costDistance}} and
 \code{\link[gdistance]{commuteDistance}}.}
 
-\item{min.max_dist}{NOT YET SUPPORTED. Optional two-element vector
-\code{c(min, max)} specifying the Euclidean distance range for pairwise
-comparisons. Pairs outside this range are omitted.}
+\item{min.max_dist}{Optional two-element vector \code{c(min, max)}
+specifying the inclusive Euclidean distance range for pairwise
+comparisons. Pairs outside this range are omitted through the same
+selected-pair workflow used by \code{keep}.}
 
-\item{keep}{NOT YET SUPPORTED. An optional vector of length equal to the
-number of pairwise observations, with 1 to keep an observation and 0 to
-drop it. Can be used in conjunction with, or in place of,
-\code{min.max_dist}.}
+\item{keep}{Optional vector of length equal to the number of pairwise
+observations, with 1 to keep an observation and 0 to drop it. Use
+\code{\link{graph_to_keep}} to derive this from a pruned population graph,
+adjacency matrix, or edge list. Can be used in conjunction with, or in
+place of, \code{min.max_dist}.}
 
 \item{commute.approx}{Approximation backend for iterative
 \code{commuteDistance} optimization runs. \code{"none"} (default) keeps
@@ -85,15 +87,29 @@ pairwise cost distances, implemented using the \code{gdistance} library.
 Sample locations must be supplied as a point \code{SpatVector}. When
 \code{\link{Run_gdistance}} is called, the resistance surface is converted
 internally to the raster class required by \pkg{gdistance}.
+
+Use \code{\link{recommend_commute_settings}} if you want a quick
+benchmark-based suggestion for \code{commute.approx} and
+\code{approx.factor} before calling \code{gdist.prep()}.
+
+Use \code{\link{graph_to_keep}} if you want to restrict optimization to a
+graph-pruned subset of population pairs.
 }
 \examples{
 pts <- terra::vect(sample_pops[[1]], type = "points")
+
+commute_plan <- recommend_commute_settings(
+  raster = terra::subset(resistance_surfaces, "continuous"),
+  n.Pops = nrow(sample_pops[[1]])
+)
 
 gdist.inputs <- gdist.prep(
   n.Pops = nrow(sample_pops[[1]]),
   response = lower(Dc_list[[1]]),
   samples = pts,
-  method = "commuteDistance"
+  method = "commuteDistance",
+  commute.approx = commute_plan$commute.approx,
+  approx.factor = commute_plan$approx.factor
 )
 
 head(gdist.inputs$df)

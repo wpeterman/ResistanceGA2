@@ -491,6 +491,27 @@ Circuitscape runtime also scales with the number of source nodes (sample populat
 
 For datasets with many populations on large landscapes, `gdistance` will usually be substantially faster for optimization. Use Circuitscape for the final output only.
 
+`recommend_commute_settings()` can help with that handoff. A common pattern is:
+
+```{r julia-gdistance-handoff, eval=FALSE}
+commute_plan <- recommend_commute_settings(
+  raster = terra::subset(terra::unwrap(resistance_surfaces), "continuous"),
+  n.Pops = nrow(samples)
+)
+
+gdist_inputs <- gdist.prep(
+  n.Pops         = nrow(samples),
+  response       = lower(as.matrix(dist(samples[, 2:3]))),
+  samples        = terra::vect(samples[, 2:3], type = "points"),
+  method         = "commuteDistance",
+  commute.approx = commute_plan$commute.approx,
+  approx.factor  = commute_plan$approx.factor
+)
+
+# Use gdist_inputs during GA optimization, then run the final best surface with
+# jl.prep() / Run_CS.jl() if you need Circuitscape-matched output or a current map.
+```
+
 ---
 
 # Environment Management for Julia Packages

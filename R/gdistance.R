@@ -25,13 +25,15 @@
 #'   equivalent to Circuitscape resistance distance) or \code{'costDistance'}
 #'   (least-cost path distance). See \code{\link[gdistance]{costDistance}} and
 #'   \code{\link[gdistance]{commuteDistance}}.
-#' @param min.max_dist NOT YET SUPPORTED. Optional two-element vector
-#'   \code{c(min, max)} specifying the Euclidean distance range for pairwise
-#'   comparisons. Pairs outside this range are omitted.
-#' @param keep NOT YET SUPPORTED. An optional vector of length equal to the
-#'   number of pairwise observations, with 1 to keep an observation and 0 to
-#'   drop it. Can be used in conjunction with, or in place of,
-#'   \code{min.max_dist}.
+#' @param min.max_dist Optional two-element vector \code{c(min, max)}
+#'   specifying the inclusive Euclidean distance range for pairwise
+#'   comparisons. Pairs outside this range are omitted through the same
+#'   selected-pair workflow used by \code{keep}.
+#' @param keep Optional vector of length equal to the number of pairwise
+#'   observations, with 1 to keep an observation and 0 to drop it. Use
+#'   \code{\link{graph_to_keep}} to derive this from a pruned population graph,
+#'   adjacency matrix, or edge list. Can be used in conjunction with, or in
+#'   place of, \code{min.max_dist}.
 #' @param commute.approx Approximation backend for iterative
 #'   \code{commuteDistance} optimization runs. \code{"none"} (default) keeps
 #'   exact \pkg{gdistance} output. \code{"aggregate"} first coarsens the
@@ -49,17 +51,31 @@
 #' \code{\link{Run_gdistance}} is called, the resistance surface is converted
 #' internally to the raster class required by \pkg{gdistance}.
 #'
+#' Use \code{\link{recommend_commute_settings}} if you want a quick
+#' benchmark-based suggestion for \code{commute.approx} and
+#' \code{approx.factor} before calling \code{gdist.prep()}.
+#'
+#' Use \code{\link{graph_to_keep}} if you want to restrict optimization to a
+#' graph-pruned subset of population pairs.
+#'
 #' @export
 #' @author Bill Peterman <Peterman.73@@osu.edu>
 #'
 #' @examples
 #' pts <- terra::vect(sample_pops[[1]], type = "points")
 #'
+#' commute_plan <- recommend_commute_settings(
+#'   raster = terra::subset(resistance_surfaces, "continuous"),
+#'   n.Pops = nrow(sample_pops[[1]])
+#' )
+#'
 #' gdist.inputs <- gdist.prep(
 #'   n.Pops = nrow(sample_pops[[1]]),
 #'   response = lower(Dc_list[[1]]),
 #'   samples = pts,
-#'   method = "commuteDistance"
+#'   method = "commuteDistance",
+#'   commute.approx = commute_plan$commute.approx,
+#'   approx.factor = commute_plan$approx.factor
 #' )
 #'
 #' head(gdist.inputs$df)
@@ -112,17 +128,29 @@ gdist.prep <-
     }
 
     # Build ID / ZZ matrices --------------------------------------------------
-    if (!is.null(keep)) {
-      ID <- To.From.ID(n.Pops)
-      if (length(keep) != nrow(ID)) {
-        stop("'keep' vector length must equal the number of pairwise combinations (",
-             nrow(ID), ").")
+    ID <- To.From.ID(n.Pops)
+
+    if (!is.null(min.max_dist)) {
+      if (!is.numeric(min.max_dist) || length(min.max_dist) != 2L ||
+          any(is.na(min.max_dist))) {
+        stop("'min.max_dist' must be a numeric vector of length 2.")
       }
-      ZZ <- ZZ.mat(ID, keep)
-    } else {
-      ID <- To.From.ID(n.Pops)
-      ZZ <- ZZ.mat(ID)
+      if (min.max_dist[1] > min.max_dist[2]) {
+        stop("'min.max_dist' minimum must be less than or equal to its maximum.")
+      }
+
+      d <- lower(as.matrix(stats::dist(sp)))
+      dist.keep <- as.integer(d >= min.max_dist[1] & d <= min.max_dist[2])
+      keep <- if (is.null(keep)) {
+        dist.keep
+      } else {
+        as.integer(.mlpe_normalize_keep(keep, nrow(ID), arg = "keep") & dist.keep == 1L)
+      }
+    } else if (!is.null(keep)) {
+      keep <- as.integer(.mlpe_normalize_keep(keep, nrow(ID), arg = "keep"))
     }
+
+    ZZ <- if (is.null(keep)) ZZ.mat(ID) else ZZ.mat(ID, keep)
 
     # Build data frame and formula --------------------------------------------
     df <- NULL
@@ -171,11 +199,6 @@ gdist.prep <-
       approx.scale       = isTRUE(approx.scale),
       df                 = df
     )
-
-    # Min-Max Distance (not yet supported) ------------------------------------
-    if (!is.null(min.max_dist)) {
-      stop("The 'min.max_dist' feature is not yet supported.")
-    }
 
     return(ret)
   }

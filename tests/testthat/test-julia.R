@@ -246,6 +246,44 @@ test_that("jl.prep preserves expanded pop2ind metadata under keep filtering", {
   expect_match(paste(deparse(jl_inputs$formula), collapse = " "), "cor\\.grp")
 })
 
+test_that("jl.prep keeps shared pair metadata aligned for pop2ind filtering", {
+  pts <- terra::vect(
+    matrix(c(0, 0,
+             1, 0,
+             6, 0), ncol = 2, byrow = TRUE),
+    type = "points"
+  )
+  pop2ind <- c(2L, 1L, 2L)
+  response <- seq_len(choose(sum(pop2ind), 2L)) / 10
+  keep <- c(1L, 0L, 1L, 1L, 0L, 1L, 1L, 0L)
+
+  jl_inputs <- suppressWarnings(
+    with_mocked_julia_ready(
+      ResistanceGA2::jl.prep(
+        n.Pops = 3,
+        response = response,
+        CS_Point.File = pts,
+        JULIA_HOME = tempdir(),
+        pop2ind = pop2ind,
+        pairs_to_include = keep,
+        nb = 1.1,
+        run_test = FALSE,
+        silent = TRUE
+      )
+    )
+  )
+
+  expected_pairs <- ResistanceGA2::mlpe_data(
+    response = jl_inputs$response.all,
+    pairs = jl_inputs$ID.all,
+    keep = keep
+  )
+
+  expect_equal(jl_inputs$ID, expected_pairs[, names(jl_inputs$ID), drop = FALSE])
+  expect_equal(jl_inputs$response, expected_pairs$response)
+  expect_equal(jl_inputs$df$gd, expected_pairs$response)
+})
+
 test_that("Run_CS.jl returns a full matrix with excluded pairs marked -1", {
   bindir <- skip_if_julia_unavailable()
   example <- make_julia_example()

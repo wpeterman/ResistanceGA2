@@ -210,6 +210,35 @@ names(gdist_inputs)
 
 The `response` argument is the vector of pairwise genetic distances obtained from `lower()` applied to a square distance matrix. Including it here links the MLPE model to the genetic data during optimization.
 
+For `commuteDistance` workflows, you do not need to guess when the aggregate
+approximation is likely to be worthwhile. `recommend_commute_settings()`
+summarizes the benchmark guidance built into the package and returns a
+ready-to-pass recommendation:
+
+```{r gdist-commute-recommend}
+commute_plan <- recommend_commute_settings(
+  raster = raster_orig,
+  n.Pops = nrow(sample_pops[[1]])
+)
+
+commute_plan[c("commute.approx", "approx.factor", "benchmark_band")]
+```
+
+```{r gdist-commute-recommend-use, eval=FALSE}
+gdist_commute_inputs <- gdist.prep(
+  n.Pops         = nrow(sample_pops[[1]]),
+  response       = gd,
+  samples        = pts,
+  method         = "commuteDistance",
+  commute.approx = commute_plan$commute.approx,
+  approx.factor  = commute_plan$approx.factor
+)
+```
+
+When the helper recommends an aggregate approximation, use it for the iterative
+GA search and then rerun the final best surface once with exact
+`commuteDistance()` output for reporting.
+
 > **Note:** If you want to use Circuitscape instead of `gdistance`, replace `gdist.prep()` with `jl.prep()` and pass `jl.inputs` instead of `gdist.inputs` to all downstream functions. The interface is otherwise identical. See the `Julia_Guide` vignette.
 
 ---
