@@ -216,7 +216,7 @@ graph_to_keep <- function(graph,
     )
   }
 
-  as_data_frame <- getFromNamespace("as_data_frame", "igraph")
+  as_data_frame <- utils::getFromNamespace("as_data_frame", "igraph")
   vertices <- as_data_frame(graph, what = "vertices")
   vertex_labels <- if ("name" %in% names(vertices)) {
     as.character(vertices$name)
