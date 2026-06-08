@@ -6,6 +6,8 @@
 \alias{ResistanceGA2-package}
 \title{ResistanceGA2: Optimize Resistance Surfaces Using Genetic Algorithms}
 \description{
+\if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
+
 Provides functions to optimize resistance surfaces using Genetic Algorithms. Continuous and categorical surfaces can be optimized, and multiple surfaces can be simultaneously optimized to create novel resistance surfaces. Resistance distances can be calculated via Circuitscape run in Julia or via the gdistance package.
 }
 \details{

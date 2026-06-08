@@ -1,6 +1,8 @@
-# ResistanceGA2
+# ResistanceGA2 <img src="man/figures/logo.png" align="right" height="150"/>
 
 **Optimize Resistance Surfaces Using Genetic Algorithms**
+
+<p align="center"> <img src="man/figures/logo.png" height="200"/> </p>
 
 `ResistanceGA2` is a major revision of the original `ResistanceGA` package. It retains the core GA-based resistance surface optimization framework while modernizing the spatial infrastructure, expanding the analytical capabilities, and removing deprecated workflows. Both continuous and categorical resistance surfaces can be optimized individually (`SS_optim`) or jointly as a composite (`MS_optim`). All-combinations enumeration (`all_comb`) and bootstrap resampling (`Resist.boot`) are also supported.
 

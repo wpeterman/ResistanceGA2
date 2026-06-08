@@ -1,3 +1,7 @@
+ResistanceGA2 1.1.22
+---------
+* Added a package hex logo (man/figures/logo.png), displayed in the README and on the package help page
+
 ResistanceGA2 1.1.21
 ---------
 * Corrected the GettingStarted vignette argument table defaults for run (25), parallel (FALSE), and pop.size (auto-computed)
