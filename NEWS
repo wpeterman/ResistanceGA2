@@ -1,3 +1,10 @@
+ResistanceGA2 1.1.23
+---------
+* Corrected the Beninde et al. 2024 reference title in the ResistanceGA and Surface_Transformations vignettes
+* Replaced an incorrect Row et al. 2010 reference entry with the correct citation in the ResistanceGA vignette
+* Removed a misattributed Beninde et al. 2024 citation from the R-squared objective-function guidance in the ResistanceGA vignette
+* Verified all remaining vignette and documentation references against published sources
+
 ResistanceGA2 1.1.22
 ---------
 * Added a package hex logo (man/figures/logo.png), displayed in the README and on the package help page

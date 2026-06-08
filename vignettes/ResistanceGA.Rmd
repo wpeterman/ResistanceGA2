@@ -95,7 +95,7 @@ Three objective functions are available via `GA.prep(method = ...)`:
 
 - **`"LL"` (default):** Maximize the log-likelihood of the MLPE model. This is the recommended starting point. LL is a direct measure of model fit and provides a clean, sensitive objective surface for the GA.
 - **`"AIC"`:** Minimize AIC. Penalizes model complexity, but the penalty depends on `k.value` (see below).
-- **`"R2"`:** Maximize marginal R^2^ of the MLPE model. Intuitive, but simulation studies have shown R^2^ to be a less sensitive and less reliable guide for the GA than LL (Beninde et al. 2024). This option is retained for backward compatibility but is not recommended as a primary search objective.
+- **`"R2"`:** Maximize marginal R^2^ of the MLPE model. Intuitive, but R^2^ tends to be a less sensitive and less reliable guide for the GA than LL, which is why log-likelihood is the default objective. This option is retained for backward compatibility but is not recommended as a primary search objective.
 
 Regardless of which objective drives the GA, the output always includes AIC, AICc, R^2^~m~, R^2^~c~, and LL for all fitted models so that you can compare results on multiple criteria after the search.
 
@@ -663,7 +663,7 @@ Diagnostic.Plots(
 
 # References
 
-Beninde, J., et al. 2024. Optimizing resistance surfaces in landscape genetics: pitfalls of R-squared and best practices for objective functions. *Molecular Ecology Resources* 24:e13831.
+Beninde, J., J. Wittische, and A. C. Frantz. 2024. Quantifying uncertainty in inferences of landscape genetic resistance due to choice of individual-based genetic distance metric. *Molecular Ecology Resources* 24:e13831.
 
 Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361–372.
 
@@ -673,4 +673,4 @@ Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resista
 
 Peterman, W. E., G. M. Connette, R. D. Semlitsch, and L. S. Eggert. 2014. Ecological resistance surfaces predict fine-scale genetic differentiation in a terrestrial woodland salamander. *Molecular Ecology* 23:2402–2413.
 
-Row, J. R., J. F. Brawn, and P. J. Weatherhead. 2010. Isolation by resistance explains suckling behavior in a solitary rodent. *Ecology* 91:2002–2006.
+Row, J. R., G. Blouin-Demers, and S. C. Lougheed. 2010. Habitat distribution influences dispersal and fine-scale genetic population structure of eastern foxsnakes (*Mintonius gloydi*) across a fragmented landscape. *Molecular Ecology* 19:5157–5171.
