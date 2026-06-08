@@ -174,7 +174,7 @@ See the `Circuitscape_INI` vignette for full documentation.
 A new Idaho landscape genetics demo dataset ships with the package:
 
 - **`rga2_demo`**: A list containing site coordinates (`sample_coords`), site-level environmental variables (`site_environment`), a genetic distance vector (`genetic_vector`), and site metadata (`sites`).
-- **`rga2_demo_covariates`**: A multi-layer `SpatRaster` with four environmental surfaces (`err27`, `ffp`, `cti`, `hli`) used in the `IBE_IBR_Framework` vignette.
+- **`rga2_demo_covariates`**: A multi-layer `SpatRaster` with six environmental surfaces (`cti`, `err27`, `ffp`, `gsp`, `hli`, `nlcd`) used in the `IBE_IBR_Framework` vignette.
 
 ### 13. Parallel processing improvements
 

@@ -81,6 +81,10 @@ Download Julia from the official website: <https://julialang.org/downloads/>
 
 Install the **current stable release** (e.g., Julia 1.11.x). Both 64-bit Windows and macOS/Linux installers are available. The default installation location works well; note the installation path because you will need it later.
 
+> **Version compatibility.** The R-to-Julia bridge depends on the version of `JuliaConnectoR` you have installed keeping pace with very new Julia releases. If `JuliaConnectoR::juliaEval()` crashes the R session even though `JuliaConnectoR::juliaSetupOk()` returns `TRUE`, the most likely cause is a mismatch between a bleeding-edge Julia release and an older `JuliaConnectoR`. In that case, update `JuliaConnectoR` to its latest version, or install a Julia release one minor version behind the newest. A combination known to work for the package developer should be preferred over the absolute newest Julia.
+
+> **Windows users.** Do not rely on the `julia` command installed through the Microsoft Store app alias. That stub can report a version with `julia --version` yet fail to launch a working session for `JuliaConnectoR` (you may see an error about a missing `sys.dll`). Install Julia from the official downloads page above and point `JULIA_HOME` at that installation's `bin/` directory.
+
 **Default installation paths by platform:**
 
 - **Windows:** `C:\Users\<username>\AppData\Local\Programs\Julia-X.Y.Z\`

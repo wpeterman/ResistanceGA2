@@ -257,10 +257,10 @@ Key arguments to know:
 | `Results.dir` | required | Directory where tables and plots will be saved |
 | `method` | `"LL"` | Objective function: `"LL"`, `"AIC"`, or `"R2"` |
 | `select.trans` | auto | List of transformation families per layer (`"M"`, `"R"`, `"A"`, or `NA` for categorical) |
-| `pop.size` | 50 | GA population size (individuals per generation) |
+| `pop.size` | auto | GA population size (individuals per generation); computed from the number of parameters when not set |
 | `maxiter` | 1000 | Maximum GA generations |
-| `run` | 50 | Generations of no improvement before stopping |
-| `parallel` | TRUE | Use parallel processing |
+| `run` | 25 | Generations of no improvement before stopping |
+| `parallel` | FALSE | Use parallel processing |
 | `k.value` | 2 | How to count model complexity for AIC/AICc |
 
 > **Tip:** For continuous surfaces, restrict `select.trans` to Monomolecular families (`"M"`) unless you have a specific biological reason to expect a unimodal response. Ricker families are more flexible but increase overfitting risk. For example: `select.trans = list("M", "M")` for a two-layer continuous raster.
@@ -516,4 +516,4 @@ Peterman, W. E., G. M. Connette, R. D. Semlitsch, and L. S. Eggert. 2014. Ecolog
 
 McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551–1561.
 
-Beninde, J., et al. 2024. Optimizing resistance surfaces in landscape genetics: pitfalls of R-squared and best practices for objective functions. *Molecular Ecology Resources* 24:e13831.
+Beninde, J., J. Wittische, and A. C. Frantz. 2024. Quantifying uncertainty in inferences of landscape genetic resistance due to choice of individual-based genetic distance metric. *Molecular Ecology Resources* 24:e13831.

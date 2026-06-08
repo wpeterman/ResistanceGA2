@@ -1,3 +1,10 @@
+ResistanceGA2 1.1.21
+---------
+* Corrected the GettingStarted vignette argument table defaults for run (25), parallel (FALSE), and pop.size (auto-computed)
+* Fixed the README description of rga2_demo_covariates to list all six raster layers (cti, err27, ffp, gsp, hli, nlcd)
+* Corrected the Beninde et al. 2024 reference title in the GettingStarted vignette
+* Added a Julia and JuliaConnectoR version-compatibility note to the Julia_Guide vignette, including a Windows Store alias caveat
+
 ResistanceGA2 1.1.19
 ---------
 * Routed jl.prep kept-pair outputs more directly through the shared MLPE pair-metadata workflow while preserving legacy return objects
