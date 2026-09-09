@@ -2,65 +2,114 @@
 % Please edit documentation in R/Bootstrap_function.R
 \name{Resist.boot}
 \alias{Resist.boot}
-\title{Run bootstrap on optimized resistance surfaces}
+\title{Assess optimized resistance surfaces by population subsampling}
 \usage{
-Resist.boot(mod.names, 
-                   dist.mat, 
-                   n.parameters, 
-                   sample.prop, 
-                   iters, 
-                   obs, 
-                   rank.method, 
-                   genetic.mat,
-                   keep = NULL,
-                   n.cores = NULL)
+Resist.boot(
+  mod.names,
+  dist.mat,
+  n.parameters,
+  sample.prop = 0.75,
+  iters,
+  obs,
+  rank.method = "AIC",
+  genetic.mat,
+  keep = NULL,
+  n.cores = NULL
+)
 }
 \arguments{
-\item{mod.names}{A vector of the model names to be assessed}
+\item{mod.names}{Character vector naming the candidate surfaces. Names must
+correspond by position to \code{dist.mat} and \code{n.parameters}.}
 
-\item{dist.mat}{A list containing all distance matrices from optimized resistance surfaces}
+\item{dist.mat}{List of symmetric, \code{obs} by \code{obs}
+resistance-distance matrices from previously optimized surfaces.}
 
-\item{n.parameters}{A vector the length of mod.names, specifying the number of parameters in each model}
+\item{n.parameters}{Numeric vector giving the number of fitted parameters in
+each candidate model, including the intercept and variance parameters used
+for information-criterion calculations.}
 
-\item{sample.prop}{Proportion of observations to be sampled each iteration (Default = 0.75)}
+\item{sample.prop}{Proportion of populations sampled without replacement for
+model fitting in each iteration. Must leave at least two populations in
+at least four populations in the fitting set and two in the holdout set.
+Default is \code{0.75}.}
 
-\item{iters}{Number of bootstrap iterations to be conducted}
+\item{iters}{Positive integer giving the number of subsampling iterations.}
 
-\item{obs}{Total number of observations (populations or individuals) in your original analysis}
+\item{obs}{Positive integer giving the number of populations represented by
+each matrix. At least six populations are required.}
 
-\item{rank.method}{What metric should be used to rank models during bootstrap analysis? c('AIC', 'AICc', 'R2', 'LL', 'RMSE'). Default = 'AIC'}
+\item{rank.method}{Criterion used to rank candidates within each iteration.
+One of \code{"AIC"}, \code{"AICc"}, \code{"R2"}, \code{"LL"}, or
+\code{"RMSE"}. Smaller values are preferred for AIC, AICc, and RMSE;
+larger values are preferred for marginal R-squared and log likelihood.}
 
-\item{genetic.mat}{Genetic distance matrix without row or column names.}
+\item{genetic.mat}{Symmetric, \code{obs} by \code{obs} genetic-distance
+matrix in the same population order as every matrix in \code{dist.mat}.}
 
-\item{keep}{Optional vector of pairwise observations to keep (1) or omit (0)}
+\item{keep}{Optional binary vector in lower-triangle order. A value of
+\code{1} retains a pairwise observation and \code{0} omits it.}
 
-\item{n.cores}{Number of cores to use when running bootstrap in parallel. Default 2 less than total available.}
+\item{n.cores}{Number of parallel workers. \code{NULL} or \code{1} runs
+serially. Values greater than one create a temporary PSOCK cluster, which
+is supported on Windows, macOS, and Linux.}
 }
 \value{
-A data frame of class \code{resga_bootstrap} reporting the average
-  model weight, average rank, number of times a model was the top model in
-  the set, and the frequency a model was best.
+A data frame with class \code{resga_bootstrap}. Each row represents a
+  candidate surface and includes \code{avg.AIC}, \code{avg.AICc}, the mean
+  AICc weight (\code{avg.weight}), mean within-iteration rank
+  (\code{avg.rank}), mean marginal R-squared (\code{avg.R2m}), mean log
+  likelihood (\code{avg.LL}), mean holdout RMSE (\code{avg.RMSE}), the count
+  and percentage of first-place finishes (\code{n} and
+  \code{Percent.top}), and the supplied parameter count (\code{k}).
 }
 \description{
-This is a 'pseudo' bootstrap procedure that will subsample a specified proportion of the sample locations/individuals, and will refit the MLPE model using the previously optimized resistance surface.
+Repeatedly partitions populations into fitting and holdout sets, refits an
+MLPE model for each candidate resistance-distance matrix, and summarizes how
+consistently each candidate ranks first.
 }
 \details{
-This is a 'pseudo' bootstrap procedure that subsamples distance and genetic matrices, refits the MLPE model for each surface. AICc is calculated based on the number of parameters specified. Ranking of models during the bootstrap analysis is based on the specified \code{rank.method}, which defaults to 'AICc'. The objective of this procedure is to identify the surface that is top ranked across all bootstrap iterations.
+This procedure is a population-subsampling stability assessment, not
+  a nonparametric bootstrap of independent observations. Pairwise distances
+  are dependent, so whole populations are assigned to fitting or holdout
+  sets before pairwise vectors are constructed.
+
+  AIC, AICc, marginal R-squared, and log likelihood describe fits to the
+  sampled populations. RMSE is calculated from marginal predictions for the
+  held-out populations. A candidate with a low average rank and a high
+  \code{Percent.top} is comparatively stable across the sampled population
+  sets. These summaries do not establish that a resistance surface is the
+  true ecological process, and they should be interpreted alongside effect
+  estimates, uncertainty, diagnostics, and a geographic-distance baseline.
+
+  Set a random seed before calling this function when reproducible population
+  partitions are required. The same seed produces the same partitions for
+  serial and parallel execution.
 }
 \examples{
 \dontrun{
+set.seed(42)
+xy <- matrix(stats::runif(12), ncol = 2)
+genetic <- as.matrix(stats::dist(xy))
+distance <- as.matrix(stats::dist(xy * cbind(1.2, 0.8)))
+alternative <- as.matrix(stats::dist(cbind(xy[, 1], xy[, 2]^2)))
+
 boot.out <- Resist.boot(
-  mod.names = c("categorical", "continuous"),
-  dist.mat = resist_list[1:2],
-  n.parameters = c(2, 3),
-  sample.prop = 0.6,
-  iters = 5,
-  obs = nrow(Dc_list[[1]]),
-  genetic.mat = Dc_list[[1]]
+  mod.names = c("distance", "alternative"),
+  dist.mat = list(distance, alternative),
+  n.parameters = c(4, 4),
+  sample.prop = 0.67,
+  iters = 20,
+  obs = nrow(genetic),
+  rank.method = "RMSE",
+  genetic.mat = genetic,
+  n.cores = 2
 )
 
 boot.out
 }
+}
+\seealso{
+[MLPE.lmm()], [SS_optim()], [MS_optim()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

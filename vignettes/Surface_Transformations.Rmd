@@ -6,7 +6,7 @@ output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
-    number_sections: false
+    number_sections: true
 vignette: |
   %\VignetteIndexEntry{Resistance Surface Transformations}
   %\VignetteEngine{knitr::rmarkdown}
@@ -558,11 +558,71 @@ The more transformation families you include in the search, the more flexible th
 
 ---
 
+# Quick reference: choosing and applying transformations
+
+```{r transformations-quick-reference, eval=FALSE}
+library(ResistanceGA2)
+library(terra)
+
+# 1. Inspect the raw resistance surface.
+surface <- terra::unwrap(resistance_surfaces)[["continuous"]]
+terra::plot(surface)
+
+# 2. Preview a candidate transformation before optimization.
+preview_surface <- Resistance.tran(
+  transformation = "Monomolecular",
+  shape = 2,
+  max = 100,
+  r = surface
+)
+terra::plot(preview_surface)
+
+# 3. Plot the response curve to see how raw values map to resistance.
+Plot.trans(
+  PARM = c(2, 100),
+  Resistance = surface,
+  transformation = "Monomolecular",
+  marginal.plot = FALSE
+)
+
+# 4. Restrict GA.prep() to transformation families with biological support.
+ga_inputs <- GA.prep(
+  raster = surface,
+  Results.dir = file.path(tempdir(), "rga2-transformations"),
+  select.trans = list(c("M", "RM"))
+)
+```
+
+**How to read the output:** `Resistance.tran()` returns the transformed raster
+that would be passed to the distance engine. `Plot.trans()` shows the mapping
+from original raster values to optimized resistance values. Use that curve to
+ask whether the transformation matches the ecological hypothesis before letting
+the GA search it. A simpler `select.trans` set is easier to interpret and
+reduces the chance that the GA finds a flexible but biologically weak solution.
+
+# Summary of key functions
+
+| Function | Purpose |
+|---|---|
+| `Resistance.tran()` | Apply one transformation family to a raster for a chosen parameter vector |
+| `Plot.trans()` | Plot the transformation curve and the distribution of original raster values |
+| `GA.prep()` | Define which transformation families and parameter ranges the GA can search |
+| `SS_optim()` | Estimate the best transformation and parameters for each candidate surface |
+| `MS_optim()` | Estimate transformations and weights for a multisurface resistance model |
+
+# See also
+
+- `vignette("GettingStarted", package = "ResistanceGA2")`, basic data setup and first optimization.
+- `vignette("ResistanceGA", package = "ResistanceGA2")`, full optimization and model-comparison workflow.
+- `vignette("IBE_IBR_Framework", package = "ResistanceGA2")`, using transformed resistance surfaces in conditional IBE/IBR models.
+
+---
+
 # References
 
-Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361–372.
+Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361-372. <https://doi.org/10.1198/108571102320>
 
-Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638–1647.
+Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638-1647. <https://doi.org/10.1111/2041-210X.12984>
 
 Scrucca, L. 2013. GA: A package for genetic algorithms in R. *Journal of Statistical Software* 53:1–37.
 

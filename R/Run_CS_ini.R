@@ -876,13 +876,13 @@ Run_CS.ini <- function(r = NULL,
     stop("`cs_options` must be a named list of Circuitscape option overrides.")
   }
 
+  old_julia_bindir <- .rga_env_snapshot("JULIA_BINDIR")
+  on.exit(.rga_restore_envvar("JULIA_BINDIR", old_julia_bindir), add = TRUE)
+
   if (!is.null(JULIA_HOME)) {
-    if (!dir.exists(JULIA_HOME)) {
-      stop("Specified JULIA_HOME directory does not exist: ", JULIA_HOME)
-    }
-    Sys.setenv(JULIA_BINDIR = normalizePath(JULIA_HOME, winslash = "/", mustWork = TRUE))
+    JULIA_HOME <- .rga_set_julia_bindir(JULIA_HOME)
   }
-  JuliaConnectoR::juliaEval("using Circuitscape")
+  .rga_ensure_circuitscape("preparing `Run_CS.ini()`")
 
   export_dir <- .cs_normalize_output_dir(EXPORT.dir = EXPORT.dir, scratch = scratch)
   habitat <- .cs_prepare_habitat_file(

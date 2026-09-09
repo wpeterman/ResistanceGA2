@@ -107,7 +107,8 @@ Resistance.Opt_single.cov <-
 
       # gdistance ---------------------------------------------------------------
       if (!is.null(gdist.inputs)) {
-        if (mean(terra::values(r), na.rm = TRUE) == 0) {
+        r.mean <- as.numeric(terra::global(r, "mean", na.rm = TRUE)[1, 1])
+        if (is.finite(r.mean) && r.mean == 0) {
           obj.func.opt <- -99999
         } else {
           cd <- try(
@@ -151,12 +152,12 @@ Resistance.Opt_single.cov <-
           }
         }
         rm(cd, r)
-        gc()
       }
 
       # Julia / Circuitscape ----------------------------------------------------
       if (!is.null(jl.inputs)) {
-        if (mean(terra::values(r), na.rm = TRUE) == 0) {
+        r.mean <- as.numeric(terra::global(r, "mean", na.rm = TRUE)[1, 1])
+        if (is.finite(r.mean) && r.mean == 0) {
           obj.func.opt <- -99999
         } else {
           cd <- try(Run_CS.jl(jl.inputs, r), silent = TRUE)
@@ -192,7 +193,6 @@ Resistance.Opt_single.cov <-
       }
     }
 
-    gc()
     if (!is.null(GA.inputs$opt.digits)) {
       return(round(obj.func.opt, GA.inputs$opt.digits))
     }

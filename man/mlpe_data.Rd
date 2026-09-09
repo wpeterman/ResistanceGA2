@@ -35,13 +35,23 @@ symmetric matrix, \code{dist} object, or lower-triangle vector.}
 observations.}
 }
 \value{
-A data frame with one row per retained pairwise observation.
+A data frame with one row per retained pairwise observation. The
+  first two columns identify pair endpoints, named by \code{pair_names} when
+  generated internally. Supplied covariates retain their names, and the
+  response is stored in \code{response}.
 }
 \description{
 Convert pairwise responses and covariates into a long-form data frame that is
 ready for \code{\link[ResistanceGA2]{mlpe}}. Inputs can be supplied either as
 symmetric matrices/\code{dist} objects, or as long vectors paired with an
 explicit two-column pair index.
+}
+\details{
+Matrix and \code{dist} inputs are converted in the ordering used by
+  [lower()]. Every response, covariate, pair row, and \code{keep} value must
+  describe the same ordered pair. This function restructures data only; it
+  does not test whether a distance response is scientifically appropriate for
+  the intended model.
 }
 \examples{
 y <- matrix(rnorm(25), 5)

@@ -43,8 +43,8 @@ locations.}
 \code{response ~ covariate}). The \code{response} term uses the values in
 \code{response}; covariate names must match \code{covariates} columns.}
 
-\item{JULIA_HOME}{Path to the folder containing the Julia binary. If
-\code{NULL} Julia must already be on the system PATH.}
+\item{JULIA_HOME}{Path to the Julia \code{bin} directory. If \code{NULL},
+\code{JULIA_BINDIR} must already identify that directory.}
 
 \item{Neighbor.Connect}{Connectivity scheme for Circuitscape: 4 or 8
 (Default = 8).}
@@ -91,16 +91,20 @@ Default = \code{TRUE}.}
 Default = \code{TRUE}.}
 }
 \value{
-A named list of inputs required by the optimization functions.
+A named list used as \code{jl.inputs}. It contains retained and full
+  pair identifiers (\code{ID} and \code{ID.all}), MLPE design matrices,
+  response and covariate data, fitted-model formula, sample points,
+  connectivity and solver settings, Julia location, file controls, pair
+  inclusion metadata, and population-to-individual mapping. The object can be
+  passed directly to [Run_CS.jl()], [SS_optim()], or [MS_optim()].
 }
 \description{
 Creates all inputs required by the optimization functions when using
 Circuitscape run through Julia (via \pkg{JuliaConnectoR}).
 }
 \details{
-Julia must be installed on your system. On the first call, the
-\code{Circuitscape.jl} package will be downloaded if it is not already
-present (see \url{https://github.com/Circuitscape/Circuitscape.jl}).
+Julia and Circuitscape.jl must be installed in the selected Julia
+environment (see \url{https://github.com/Circuitscape/Circuitscape.jl}).
 
 Set \code{JULIA_HOME} to the \code{bin/} subdirectory of your Julia
 installation (e.g., \code{"/usr/local/julia/bin"}).
@@ -112,6 +116,10 @@ for very large problems. It cannot be used with single precision.
 
 Point locations are supplied as a \code{SpatVector} and written to a
 temporary Circuitscape point file internally.
+
+The requested Circuitscape parallel settings are stored in the returned
+object. They control Circuitscape execution and are separate from GA fitness
+parallelism in [GA.prep()] and bootstrap parallelism in [Resist.boot()].
 }
 \examples{
 \dontrun{
@@ -125,6 +133,9 @@ jl.inputs <- jl.prep(
   run_test = FALSE
 )
 }
+}
+\seealso{
+[Run_CS.jl()], [Run_CS.ini()], [GA.prep()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

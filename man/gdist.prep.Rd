@@ -77,7 +77,13 @@ approximation distances by \code{approx.factor^2} to keep values closer to
 the full-resolution scale. Default = \code{TRUE}.}
 }
 \value{
-A named list of inputs required by the optimization functions.
+A named list used as \code{gdist.inputs}. It contains the response,
+  point locations, optional covariates and expanded MLPE formula, transition
+  and correction settings, pair identifiers (\code{ID}), MLPE design matrix
+  (\code{ZZ}), retained-pair indicator (\code{keep}), population count,
+  distance method, commute-approximation settings, and model data
+  (\code{df}). The object can be passed directly to [Run_gdistance()],
+  [SS_optim()], or [MS_optim()].
 }
 \description{
 Creates a necessary input for optimizing resistance surfaces based on
@@ -94,6 +100,10 @@ benchmark-based suggestion for \code{commute.approx} and
 
 Use \code{\link{graph_to_keep}} if you want to restrict optimization to a
 graph-pruned subset of population pairs.
+
+A covariate formula is expanded to include the resistance-distance predictor
+and MLPE pair effect. Covariates therefore adjust the resistance association;
+they do not become part of the resistance surface itself.
 }
 \examples{
 pts <- terra::vect(sample_pops[[1]], type = "points")
@@ -113,6 +123,9 @@ gdist.inputs <- gdist.prep(
 )
 
 head(gdist.inputs$df)
+}
+\seealso{
+[Run_gdistance()], [GA.prep()], [recommend_commute_settings()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

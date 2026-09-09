@@ -218,7 +218,18 @@ test_that("Diagnostic.Plots writes output for vector inputs and accepts file pat
   )
 
   expect_type(diag_out, "list")
+  expect_s4_class(diag_out$model, "lmerMod")
   expect_true(file.exists(file.path(out_dir, "diag-test_DiagnosticPlots.tif")))
+
+  matrix_out <- ResistanceGA2::Diagnostic.Plots(
+    resistance.mat = example$resistance_mat,
+    genetic.dist = example$genetic_vec,
+    plot.dir = out_dir,
+    type = "continuous",
+    name = "diag-matrix"
+  )
+  expect_type(matrix_out, "list")
+  expect_equal(nrow(matrix_out$data), length(example$genetic_vec))
 
   resistance_file <- file.path(out_dir, "diag-resistance.txt")
   write.table(
@@ -228,15 +239,15 @@ test_that("Diagnostic.Plots writes output for vector inputs and accepts file pat
     col.names = NA
   )
 
-  expect_null(
-    ResistanceGA2::Diagnostic.Plots(
-      resistance.mat = resistance_file,
-      genetic.dist = example$genetic_vec,
-      plot.dir = out_dir,
-      type = "continuous",
-      name = "diag-file"
-    )
+  file_out <- ResistanceGA2::Diagnostic.Plots(
+    resistance.mat = resistance_file,
+    genetic.dist = example$genetic_vec,
+    plot.dir = out_dir,
+    type = "continuous",
+    name = "diag-file"
   )
+  expect_type(file_out, "list")
+  expect_true(file.exists(file_out$file))
 })
 
 test_that("Combine_Surfaces returns a raster and percent contribution summary", {
@@ -275,14 +286,14 @@ test_that("Combine_Surfaces returns a raster and percent contribution summary", 
 })
 
 test_that("Resist.boot ranks simple candidate distance matrices", {
-  example <- make_pairwise_example()
+  example <- make_pairwise_example(n = 6)
   alt_mat <- as.matrix(dist((example$coords * 0.8) + 0.25))
 
   boot_out <- ResistanceGA2::Resist.boot(
     mod.names = c("model_1", "model_2"),
     dist.mat = list(example$resistance_mat, alt_mat),
     n.parameters = c(2, 2),
-    sample.prop = 0.8,
+    sample.prop = 0.67,
     iters = 2,
     obs = nrow(example$genetic_mat),
     rank.method = "LL",
@@ -299,6 +310,37 @@ test_that("Resist.boot ranks simple candidate distance matrices", {
   expect_output(print(boot_summary), "ResistanceGA2 bootstrap results")
 
   expect_no_error(with_test_plot(plot(boot_out)))
+})
+
+test_that("Resist.boot gives equivalent serial and Windows-safe parallel results", {
+  example <- make_pairwise_example(n = 6, seed = 14)
+  alt_mat <- as.matrix(dist(cbind(
+    example$coords[, 1],
+    example$coords[, 2]^2
+  )))
+
+  run_boot <- function(n.cores) {
+    set.seed(91)
+    ResistanceGA2::Resist.boot(
+      mod.names = c("distance", "alternative"),
+      dist.mat = list(example$resistance_mat, alt_mat),
+      n.parameters = c(4, 4),
+      sample.prop = 0.67,
+      iters = 2,
+      obs = 6,
+      rank.method = "RMSE",
+      genetic.mat = example$genetic_mat,
+      n.cores = n.cores
+    )
+  }
+
+  serial <- run_boot(1)
+  parallel <- run_boot(2)
+
+  expect_equal(as.data.frame(parallel), as.data.frame(serial), tolerance = 1e-10)
+  expect_true(all(is.finite(serial$avg.RMSE)))
+  expect_equal(sum(serial$n), 2)
+  expect_equal(sum(serial$Percent.top), 100)
 })
 
 test_that("SS_optim completes a minimal gdistance workflow", {

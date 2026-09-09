@@ -1,6 +1,8 @@
-#' Create R object with genetic algorithm optimization settings
+#' Prepare resistance surfaces and genetic-algorithm settings
 #'
-#' This function prepares and compiles objects and commands for optimization with the GA package
+#' Validates a multilayer resistance raster, classifies its layers as continuous
+#' or categorical, defines parameter bounds and starting values, and stores the
+#' settings used by [SS_optim()], [MS_optim()], and [all_comb()].
 #'
 #' @param raster A \code{SpatRaster} (from \pkg{terra}) with one or more layers.
 #' @param Results.dir Directory to export optimization results. If the directory
@@ -40,7 +42,11 @@
 #' @param crossover Default = "gareal_blxCrossover". This crossover method greatly improved optimization during preliminary testing
 #' @param maxiter Maximum number of iterations to run before the GA search is halted. If using standard \code{ga} optimizer, the default = 1000. If using \code{gaisl = TRUE}, then this is set to 15x the \code{migrationInterval}
 #' @param pop.size Number of individuals to create each generation. If \code{gaisl = TRUE}, then this number is automatically calculated as \code{numIslands} * \code{island.pop} 
-#' @param parallel A logical argument specifying if parallel computing should be used (TRUE) or not (FALSE, default) for evaluating the fitness function. You can also specify the number of cores to use. 
+#' @param parallel Controls parallel fitness evaluation in the GA package. Use
+#'   \code{FALSE} for serial execution, \code{TRUE} for the package-selected
+#'   worker count, or a positive integer for an explicit worker count. PSOCK
+#'   workers are used on Windows. Parallel evaluation requires the suggested
+#'   \pkg{doParallel} package.
 #' @param gaisl Should the genetic algorithm use the islands parallel optimization? (Default = FALSE)
 #' @param island.pop The number of individuals to populate each island. (Default = 20)
 #' @param numIslands If \code{gaisl = TRUE}, an integer value which specifies the number of islands to use in the genetic evolution (by default will be set to 4)
@@ -48,7 +54,7 @@
 #' @param migrationInterval If \code{gaisl = TRUE}, an integer value specifying the number of iterations at which exchange of individuals takes place. This interval between migrations is called an epoch, and it is set at 10 by default.
 #' @param run Number of consecutive generations or epochs without any improvement in objective function before the GA is stopped. If using standard \code{ga}, the default = 25. If using \code{gaisl = TRUE}, then the default \code{run} value will be calculated as \code{migrationInterval} * 5
 #' @param keepBest A logical argument specifying if best solutions at each iteration should be saved (Default = TRUE)
-#' @param optim A logical defaulting to \code{FALSE} determining whether or not a local search using general-purpose optimisation algorithms should be used. See argument \code{optimArgs} for further details and finer control. Setting to TRUE has the potential to improve optimization accuracy, but will increase optimization time.
+#' @param optim A logical defaulting to \code{FALSE} determining whether or not a local search using general-purpose optimization algorithms should be used. See argument \code{optimArgs} for further details and finer control. Setting to TRUE has the potential to improve optimization accuracy, but will increase optimization time.
 #' @param optim.method The method to be used among those available in \code{\link[stats]{optim}} function. By default, the BFGS algorithm with box constraints is used, where the bounds are those provided in the \code{ga()} function call. Further methods are available as described in the Details section in help(optim).
 #' @param poptim A value in the range [0,1] specifying the probability of performing a local search at each iteration of GA (default 0.0). Only change if your optimization is relatively fast.
 #' @param pressel A value in the range [0,1] specifying the pressure selection (default 1.00). The local search is started from a random solution selected with probability proportional to fitness. High values of pressel tend to select the solutions with the largest fitness, whereas low values of pressel assign quasi-uniform probabilities to any solution.
@@ -58,7 +64,14 @@
 #' @param seed Integer random number seed to replicate \code{ga} optimization
 #' @param monitor Default = TRUE, which prints the average and best fitness values at each iteration. 
 #' @param quiet Logical. If TRUE, the objective function and step run time will not be printed to the screen after each step. Only \code{ga} summary information will be printed following each iteration. (Default = FALSE)
-#' @return An R object that is a required input into optimization functions
+#' @return A named list used as \code{GA.inputs}. It contains the validated
+#'   resistance raster (\code{Resistance.stack} and \code{raster}), layer names
+#'   and inferred surface types, parameter indices and bounds, starting
+#'   suggestions, output directories, the objective and parameter-count rules,
+#'   random seed, and all standard or island-GA control settings. When
+#'   \code{Results.dir} is \code{"all.comb"} or \code{"all_comb"}, directory
+#'   fields are left \code{NULL} and an \code{inputs} list is retained so that
+#'   [all_comb()] can create replicate-specific settings.
 #'
 #' @details Provide the resistance surfaces directly as a \code{SpatRaster}. If
 #' multiple surfaces are to be optimized, include them as layers in that
@@ -90,52 +103,12 @@
 #' 
 #' Setting \code{gaisl = TRUE} has the potential greatly reduce the optimization run time, potentially with greater accuracy. This is a distributed multiple-population GA, where the population is partitioned into several subpopulations and assigned to separated islands. Independent GAs are executed in each island, and only occasionally sparse exchanges of individuals are performed among the islands. 
 #'
-#' It is recommended to first run GA optimization with the default settings
+#' It is recommended to first run GA optimization with the default settings.
 
 #' @export
 #' @author Bill Peterman <Peterman.73@@osu.edu>
-#' @usage GA.prep(raster,
-#'                Results.dir = NULL,
-#'                min.cat = NULL,
-#'                max.cat = 1000,
-#'                max.cont = 1000,
-#'                shape.min = NULL,
-#'                shape.max = NULL,
-#'                cont.shape = NULL,
-#'                select.trans = NULL,
-#'                cat.levels = 15,
-#'                method = "LL",
-#'                k.value = 2,
-#'                pop.mult = 15,
-#'                percent.elite = 5,
-#'                type = "real-valued",
-#'                pcrossover = 0.85,
-#'                pmutation = 0.125,
-#'                maxiter = 1000,
-#'                run = NULL,
-#'                keepBest = TRUE,
-#'                population = gaControl(type)$population,
-#'                selection = gaControl(type)$selection,
-#'                crossover = "gareal_blxCrossover",
-#'                mutation = gaControl(type)$mutation,
-#'                pop.size = NULL,
-#'                parallel = FALSE,
-#'                gaisl = FALSE,
-#'                island.pop = 20,
-#'                numIslands = NULL,
-#'                migrationRate = NULL,
-#'                migrationInterval = NULL,
-#'                optim = FALSE,
-#'                optim.method = "L-BFGS-B", 
-#'                poptim = 0.0,
-#'                pressel = 1.00,
-#'                control = list(fnscale = -1, maxit = 100),
-#'                hessian = FALSE,
-#'                opt.digits = NULL,
-#'                seed = NULL,
-#'                monitor = TRUE,
-#'                quiet = FALSE)
-#' 
+#' @seealso [SS_optim()], [MS_optim()], [all_comb()]
+#'
 #' @examples
 #' ga.inputs <- GA.prep(
 #'   raster = raster_orig,
@@ -235,6 +208,15 @@ GA.prep <- function(raster,
       run <- migrationInterval * 5
     }
   } # End island set up
+
+  if (.rga_parallel_workers(parallel) &&
+      !requireNamespace("doParallel", quietly = TRUE)) {
+    stop(
+      "Parallel GA evaluation requires the optional 'doParallel' package. ",
+      "Install it or use parallel = FALSE.",
+      call. = FALSE
+    )
+  }
   
   if(is.null(run)) {
     run <- 25

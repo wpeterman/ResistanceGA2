@@ -13,8 +13,8 @@
 #' @param formula R formula for the fixed effects of the MLPE model (e.g.,
 #'   \code{response ~ covariate}). The \code{response} term uses the values in
 #'   \code{response}; covariate names must match \code{covariates} columns.
-#' @param JULIA_HOME Path to the folder containing the Julia binary. If
-#'   \code{NULL} Julia must already be on the system PATH.
+#' @param JULIA_HOME Path to the Julia \code{bin} directory. If \code{NULL},
+#'   \code{JULIA_BINDIR} must already identify that directory.
 #' @param Neighbor.Connect Connectivity scheme for Circuitscape: 4 or 8
 #'   (Default = 8).
 #' @param pairs_to_include Integer vector of 1 (keep) or 0 (drop) for each
@@ -46,12 +46,16 @@
 #' @param rm.files Logical. Remove temporary files after each Julia run?
 #'   Default = \code{TRUE}.
 #'
-#' @return A named list of inputs required by the optimization functions.
+#' @return A named list used as \code{jl.inputs}. It contains retained and full
+#'   pair identifiers (\code{ID} and \code{ID.all}), MLPE design matrices,
+#'   response and covariate data, fitted-model formula, sample points,
+#'   connectivity and solver settings, Julia location, file controls, pair
+#'   inclusion metadata, and population-to-individual mapping. The object can be
+#'   passed directly to [Run_CS.jl()], [SS_optim()], or [MS_optim()].
 #'
 #' @details
-#' Julia must be installed on your system. On the first call, the
-#' \code{Circuitscape.jl} package will be downloaded if it is not already
-#' present (see \url{https://github.com/Circuitscape/Circuitscape.jl}).
+#' Julia and Circuitscape.jl must be installed in the selected Julia
+#' environment (see \url{https://github.com/Circuitscape/Circuitscape.jl}).
 #'
 #' Set \code{JULIA_HOME} to the \code{bin/} subdirectory of your Julia
 #' installation (e.g., \code{"/usr/local/julia/bin"}).
@@ -63,6 +67,12 @@
 #'
 #' Point locations are supplied as a \code{SpatVector} and written to a
 #' temporary Circuitscape point file internally.
+#'
+#' The requested Circuitscape parallel settings are stored in the returned
+#' object. They control Circuitscape execution and are separate from GA fitness
+#' parallelism in [GA.prep()] and bootstrap parallelism in [Resist.boot()].
+#'
+#' @seealso [Run_CS.jl()], [Run_CS.ini()], [GA.prep()]
 #'
 #' @export
 #' @author Bill Peterman <Peterman.73@@osu.edu>
@@ -128,25 +138,26 @@ jl.prep <- function(n.Pops,
   }
 
   # Julia setup ---------------------------------------------------------------
+  old_julia_bindir <- .rga_env_snapshot("JULIA_BINDIR")
+  on.exit(.rga_restore_envvar("JULIA_BINDIR", old_julia_bindir), add = TRUE)
+
   if (!is.null(JULIA_HOME)) {
-    if (!dir.exists(JULIA_HOME))
-      stop("Specified JULIA_HOME directory does not exist: ", JULIA_HOME)
-    Sys.setenv(JULIA_BINDIR = normalizePath(JULIA_HOME))
+    JULIA_HOME <- .rga_set_julia_bindir(JULIA_HOME)
+  } else {
+    JULIA_HOME <- Sys.getenv("JULIA_BINDIR", unset = NA_character_)
+    if (is.na(JULIA_HOME) || !nzchar(JULIA_HOME)) {
+      stop(
+        "`JULIA_HOME` was not supplied and `JULIA_BINDIR` is not set.\n",
+        "Supply the path to the Julia `bin` directory with `JULIA_HOME`, ",
+        "or configure JuliaConnectoR before calling `jl.prep()`.",
+        call. = FALSE
+      )
+    }
   }
-  JULIA_HOME <- normalizePath(JULIA_HOME %||% Sys.getenv("JULIA_BINDIR"))
+  JULIA_HOME <- normalizePath(JULIA_HOME, winslash = "/", mustWork = TRUE)
 
   # Check Circuitscape.jl is installed
-  cs_installed <- tryCatch({
-    JuliaConnectoR::juliaEval("using Circuitscape")
-    TRUE
-  }, error = function(e) FALSE)
-
-  if (!cs_installed) {
-    stop(
-      "The Julia Circuitscape package is not installed.\n",
-      "Install it from: https://github.com/Circuitscape/Circuitscape.jl"
-    )
-  }
+  .rga_ensure_circuitscape("checking `jl.prep()` inputs")
 
   # Solver and precision ------------------------------------------------------
   if (isTRUE(precision)) {

@@ -55,7 +55,8 @@ Resistance.Opt_multi <- function(PARM,
       rescale      = FALSE
     )
 
-    if (mean(terra::values(r), na.rm = TRUE) != 0) {
+    r.mean <- as.numeric(terra::global(r, "mean", na.rm = TRUE)[1, 1])
+    if (!(is.finite(r.mean) && r.mean == 0)) {
       cd <- try(
         {
           out <- Run_gdistance(
@@ -93,7 +94,6 @@ Resistance.Opt_multi <- function(PARM,
       }
     }
     rm(r)
-    gc()
   }
 
   # Julia / Circuitscape ------------------------------------------------------
@@ -107,7 +107,8 @@ Resistance.Opt_multi <- function(PARM,
       rescale   = FALSE
     )
 
-    if (mean(terra::values(r), na.rm = TRUE) != 0) {
+    r.mean <- as.numeric(terra::global(r, "mean", na.rm = TRUE)[1, 1])
+    if (!(is.finite(r.mean) && r.mean == 0)) {
       cd <- try(Run_CS.jl(jl.inputs, r, full.mat = FALSE), silent = TRUE)
 
       if (!inherits(cd, "try-error") && !identical(cd, -99999)) {
@@ -136,8 +137,6 @@ Resistance.Opt_multi <- function(PARM,
     cat(paste0("\t", "Iteration took ", round(rt, 2), " seconds\n"))
     cat(paste0("\t", method, " = ", round(obj.func.opt, 4), "\n\n"))
   }
-  gc()
-
   if (!is.null(GA.inputs$opt.digits)) {
     return(round(obj.func.opt, GA.inputs$opt.digits))
   }

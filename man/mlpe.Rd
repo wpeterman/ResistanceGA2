@@ -28,7 +28,8 @@ from \code{data} before fitting.}
 fitting generalized models, such as \code{family}.}
 }
 \value{
-A fitted \code{merMod} object.
+A fitted \code{merMod} object. Linear models return an
+  \code{lmerMod}; generalized models return a \code{glmerMod}.
 }
 \description{
 Fit maximum-likelihood population effects (MLPE) models using standard
@@ -45,6 +46,10 @@ columns are declared through \code{pairs}, e.g.
 Additional ordinary \code{lme4} random effects may be included in the same
 model. The dyadic covariance contribution is rebuilt after any row subsetting
 so omitted pairwise observations are handled correctly.
+
+Fixed-effect coefficients are conditional associations given the declared
+dyadic and ordinary random effects. Compare likelihood-based criteria only
+across models fitted to the same rows and by the same likelihood method.
 }
 \examples{
 y <- matrix(rnorm(25), 5)
@@ -58,4 +63,7 @@ fit <- mlpe(
   pairs = c("from", "to")
 )
 
+}
+\seealso{
+[mlpe_data()], [MLPE.lmm()]
 }

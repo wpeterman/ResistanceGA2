@@ -2,47 +2,91 @@
 % Please edit documentation in R/Diagnostic_Plots.R
 \name{Diagnostic.Plots}
 \alias{Diagnostic.Plots}
-\title{Create diagnostic plots}
+\title{Diagnose an MLPE resistance-distance model}
 \usage{
-Diagnostic.Plots(resistance.mat, genetic.dist, XLAB,YLAB, plot.dir, type, name, ID, ZZ)
+Diagnostic.Plots(
+  resistance.mat,
+  genetic.dist,
+  XLAB = "Estimated resistance",
+  YLAB = "Genetic distance",
+  plot.dir,
+  type = c("categorical", "continuous"),
+  name = NULL,
+  ID = NULL,
+  ZZ = NULL
+)
 }
 \arguments{
-\item{resistance.mat}{Path to a Circuitscape resistance output file, or a
-matrix/vector of pairwise resistance distances such as the output from
-\code{\link{Run_gdistance}}.}
+\item{resistance.mat}{A square resistance-distance matrix, a
+lower-triangle distance vector, a \code{dist} object, or the path to a
+Circuitscape resistance-output table.}
 
-\item{genetic.dist}{Vector of pairwise genetic distances (lower half of pairwise matrix). Can be accessed from \code{gdist.inputs$response} or \code{jl.inputs$response}}
+\item{genetic.dist}{Numeric vector of pairwise genetic distances in the same
+lower-triangle order as \code{resistance.mat}. This is commonly
+\code{gdist.inputs$response} or \code{jl.inputs$response}.}
 
-\item{XLAB}{Label for x-axis (Defaults to "Estimated resistance")}
+\item{XLAB}{Character string used for the resistance-distance axis label.}
 
-\item{YLAB}{Label for y-axis (Defaults to "Genetic distance")}
+\item{YLAB}{Character string used for the response axis label.}
 
-\item{plot.dir}{Directory to output TIFF of diagnostic plots}
+\item{plot.dir}{Directory in which to write the TIFF figure. The directory is
+created when necessary.}
 
-\item{type}{Specify whether the optimized surface is "continuous" or "categorical"}
+\item{type}{Surface type, either \code{"continuous"} or
+\code{"categorical"}. The value is retained in the returned object and for
+compatibility with optimization workflows. Effective resistance is
+continuous for either surface type, so both use the same diagnostic panels.}
 
-\item{name}{The name to be attached to the output file. Must be specified when getting diagnostic plots for gdistance models}
+\item{name}{Output-file stem. A stem is derived from a Circuitscape file name
+when possible; otherwise \code{name} is required.}
 
-\item{ID}{The to_from ID list for the MLPE model. The function will automatically create this object, but it can be specified directly from the output of \code{gdist.prep} or \code{jl.prep} (Default = NULL)}
+\item{ID}{Optional pair-identifier data frame from [gdist.prep()] or
+[jl.prep()]. When omitted, identifiers are constructed from the inferred
+population count.}
 
-\item{ZZ}{The sparse matrix object for the MLPE model. The function will automatically create this object, but it can be specified directly from the output of \code{gdist.prep} or \code{jl.prep} (Default = NULL)}
+\item{ZZ}{Optional sparse MLPE design matrix from [gdist.prep()] or
+[jl.prep()]. This argument is retained for compatibility with legacy
+workflows. Current pair-identifier metadata is used when available.}
 }
 \value{
-A multipanel panel .tif including histogram of residuals and qqplot of fitted mixed effects model
+Invisibly returns a list with the fitted \code{model}, the model
+  \code{data}, normalized output \code{file} path, and surface \code{type}.
+  The saved TIFF contains observed response against resistance distance,
+  residuals against marginal fitted values, a residual histogram, and a
+  residual normal quantile plot.
 }
 \description{
-This function will generate mixed effect model diagnostic plots following optimization
+Fits a mixed-effects model with pairwise effects (MLPE) to an optimized
+resistance-distance predictor and saves a four-panel diagnostic figure.
+}
+\details{
+The response panel includes an ordinary least-squares line as a
+  visual trend guide only. Inference should come from the fitted MLPE model,
+  which accounts for the nonindependence of pairwise observations. Strong
+  curvature, changing residual spread, or marked departures in the quantile
+  plot indicate that the fitted mean or variance structure may be inadequate.
+  These plots assess in-sample fit and do not demonstrate transferability to
+  new populations or landscapes.
 }
 \examples{
 \dontrun{
-Diagnostic.Plots(
-  resistance.mat = resist_list[[1]],
-  genetic.dist = lower(Dc_list[[1]]),
-  plot.dir = paste0(normalizePath(tempdir(), winslash = "/"), "/"),
-  type = "categorical",
+set.seed(4)
+xy <- matrix(stats::runif(12), ncol = 2)
+genetic <- lower(as.matrix(stats::dist(xy)))
+resistance <- lower(as.matrix(stats::dist(cbind(xy[, 1], xy[, 2]^2))))
+
+diagnostics <- Diagnostic.Plots(
+  resistance.mat = resistance,
+  genetic.dist = genetic,
+  plot.dir = tempdir(),
+  type = "continuous",
   name = "example"
 )
+diagnostics$model
 }
+}
+\seealso{
+[plot.resga_ss_optim()], [plot.resga_ms_optim()], [MLPE.lmm()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

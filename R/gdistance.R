@@ -44,7 +44,13 @@
 #'   approximation distances by \code{approx.factor^2} to keep values closer to
 #'   the full-resolution scale. Default = \code{TRUE}.
 #'
-#' @return A named list of inputs required by the optimization functions.
+#' @return A named list used as \code{gdist.inputs}. It contains the response,
+#'   point locations, optional covariates and expanded MLPE formula, transition
+#'   and correction settings, pair identifiers (\code{ID}), MLPE design matrix
+#'   (\code{ZZ}), retained-pair indicator (\code{keep}), population count,
+#'   distance method, commute-approximation settings, and model data
+#'   (\code{df}). The object can be passed directly to [Run_gdistance()],
+#'   [SS_optim()], or [MS_optim()].
 #'
 #' @details
 #' Sample locations must be supplied as a point \code{SpatVector}. When
@@ -57,6 +63,12 @@
 #'
 #' Use \code{\link{graph_to_keep}} if you want to restrict optimization to a
 #' graph-pruned subset of population pairs.
+#'
+#' A covariate formula is expanded to include the resistance-distance predictor
+#' and MLPE pair effect. Covariates therefore adjust the resistance association;
+#' they do not become part of the resistance surface itself.
+#'
+#' @seealso [Run_gdistance()], [GA.prep()], [recommend_commute_settings()]
 #'
 #' @export
 #' @author Bill Peterman <Peterman.73@@osu.edu>

@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Provides functions to optimize resistance surfaces using Genetic Algorithms. Continuous and categorical surfaces can be optimized, and multiple surfaces can be simultaneously optimized to create novel resistance surfaces. Resistance distances can be calculated via Circuitscape run in Julia or via the gdistance package.
+Optimizes resistance surfaces using genetic algorithms. Continuous and categorical surfaces can be optimized individually or jointly to create composite resistance surfaces. Resistance distances can be calculated using 'Circuitscape' through 'Julia' or with the 'gdistance' package. The framework extends Peterman (2018) \doi{10.1111/2041-210X.12984}.
 }
 \details{
 This package provides functions to optimize continuous and categorical
@@ -32,6 +32,14 @@ a terrestrial woodland salamander. Molecular Ecology 23:2402--2413.
 Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of
 resistance surfaces using genetic algorithms. Methods in Ecology and
 Evolution 9:1638--1647. \doi{10.1111/2041-210X.12984}
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/wpeterman/ResistanceGA2}
+  \item Report bugs at \url{https://github.com/wpeterman/ResistanceGA2/issues}
+}
+
 }
 \author{
 Bill Peterman \email{peterman.73@osu.edu}

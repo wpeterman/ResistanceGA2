@@ -122,8 +122,8 @@ The older `MLPE.lmm()`, `mlpe_rga()`, and `To.From.ID()` functions remain availa
 
 Two new functions construct pairwise environmental covariates from site-level measurements, aligned to the lower-triangle ordering used throughout the package:
 
-- **`site_pairwise_diff(data, scale, transform, ...)`**: Computes absolute (or squared) pairwise differences in site-level environmental variables — the standard representation for isolation-by-environment (IBE) covariates.
-- **`site_pairwise_dist(data, scale, ...)`**: Computes multivariate Euclidean distance among sites in environmental space — an alternative single-term IBE representation.
+- **`site_pairwise_diff(data, scale, transform, ...)`**: Computes absolute (or squared) pairwise differences in site-level environmental variables, the standard representation for isolation-by-environment (IBE) covariates.
+- **`site_pairwise_dist(data, scale, ...)`**: Computes multivariate Euclidean distance among sites in environmental space, an alternative single-term IBE representation.
 
 ```r
 ibe_diff <- site_pairwise_diff(site_env[, c("cti", "hli")], scale = TRUE)
@@ -295,10 +295,21 @@ vignette("Julia_Guide",           package = "ResistanceGA2")
 - Replace `RasterLayer`/`RasterStack` with `SpatRaster` (`terra::rast()`).
 - Replace `SpatialPoints` with `SpatVector` (`terra::vect()`).
 - Replace `CS.prep()` / `Run_CS()` with `jl.prep()` / `Run_CS.jl()`.
-- Remove any `k.smooth` arguments — this parameter no longer exists.
-- Remove `Grid.Search()` calls — this function has been removed.
+- Remove any `k.smooth` arguments because this parameter no longer exists.
+- Remove `Grid.Search()` calls because this function has been removed.
 - `SS_optim.scale()` / `MS_optim.scale()` have been merged into `SS_optim()` / `MS_optim()`.
 - Result objects now carry S3 classes; `class(ss_out)` returns a character vector rather than `"list"`.
+
+Use `summary(ss_out)` to inspect the leading model and its fixed-effect
+estimates. `plot(ss_out, type = "response")` shows observed genetic distance
+against marginal fitted values, while `plot(ss_out, type = "ranking")` shows
+candidate support. Multisurface results provide corresponding `"response"`,
+`"contribution"`, and `"fit"` plot types.
+
+`GA.prep(parallel = 2)` controls parallel GA fitness evaluation.
+`Resist.boot(n.cores = 2)` controls population-subsampling iterations through a
+separate Windows-compatible worker cluster. Set a seed before either serial or
+parallel bootstrap runs to reproduce the same population partitions.
 
 ---
 

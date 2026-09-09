@@ -126,10 +126,13 @@ Run_CS.jl <- function(jl.inputs        = NULL,
   }
 
   # Set up Julia --------------------------------------------------------------
+  old_julia_bindir <- .rga_env_snapshot("JULIA_BINDIR")
+  on.exit(.rga_restore_envvar("JULIA_BINDIR", old_julia_bindir), add = TRUE)
+
   if (!is.null(JULIA_HOME)) {
-    Sys.setenv(JULIA_BINDIR = normalizePath(JULIA_HOME))
+    JULIA_HOME <- .rga_set_julia_bindir(JULIA_HOME)
   }
-  JuliaConnectoR::juliaEval("using Circuitscape")
+  .rga_ensure_circuitscape("preparing `Run_CS.jl()`")
 
   # Load / validate raster ----------------------------------------------------
   R <- .validate_spatraster(r, arg = "r", nlyr = 1L)
@@ -337,14 +340,6 @@ Run_CS.jl <- function(jl.inputs        = NULL,
       invisible(sapply(del2, unlink, force = TRUE))
       unlink(rm.rast, force = TRUE)
     }
-  }
-
-  # Clean up stale .asc files in EXPORT.dir -----------------------------------
-  asc.files  <- list.files(EXPORT.dir, pattern = "\\.asc$",
-                            full.names = TRUE, all.files = TRUE)
-  if (length(asc.files) > 0) {
-    time.diff <- difftime(Sys.time(), file.mtime(asc.files), units = "secs")
-    unlink(asc.files[time.diff > 30], force = TRUE)
   }
 
   return(cs.matrix)

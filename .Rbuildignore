@@ -11,3 +11,4 @@
 ^inst/extdata/vignette-results/(Results|all_comb)$
 ^\.positai$
 ^future_dev_ideas\.md$
+^cran-comments\.md$

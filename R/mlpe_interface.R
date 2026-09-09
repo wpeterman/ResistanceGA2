@@ -20,7 +20,16 @@
 #' @param keep Optional logical/integer vector used to retain a subset of pair
 #'   observations.
 #'
-#' @return A data frame with one row per retained pairwise observation.
+#' @return A data frame with one row per retained pairwise observation. The
+#'   first two columns identify pair endpoints, named by \code{pair_names} when
+#'   generated internally. Supplied covariates retain their names, and the
+#'   response is stored in \code{response}.
+#'
+#' @details Matrix and \code{dist} inputs are converted in the ordering used by
+#'   [lower()]. Every response, covariate, pair row, and \code{keep} value must
+#'   describe the same ordered pair. This function restructures data only; it
+#'   does not test whether a distance response is scientifically appropriate for
+#'   the intended model.
 #'
 #' @importFrom methods as
 #'
@@ -108,7 +117,8 @@ mlpe_data <- function(response,
 #' @param ... Additional arguments passed to \code{\link[lme4]{glFormula}} when
 #'   fitting generalized models, such as \code{family}.
 #'
-#' @return A fitted \code{merMod} object.
+#' @return A fitted \code{merMod} object. Linear models return an
+#'   \code{lmerMod}; generalized models return a \code{glmerMod}.
 #'
 #' @details
 #' Dyadic random effects are specified in \code{formula} using standard random
@@ -120,6 +130,12 @@ mlpe_data <- function(response,
 #' Additional ordinary \code{lme4} random effects may be included in the same
 #' model. The dyadic covariance contribution is rebuilt after any row subsetting
 #' so omitted pairwise observations are handled correctly.
+#'
+#' Fixed-effect coefficients are conditional associations given the declared
+#' dyadic and ordinary random effects. Compare likelihood-based criteria only
+#' across models fitted to the same rows and by the same likelihood method.
+#'
+#' @seealso [mlpe_data()], [MLPE.lmm()]
 #'
 #' @examples
 #' y <- matrix(rnorm(25), 5)

@@ -2,25 +2,34 @@
 % Please edit documentation in R/lower_matrix.R
 \name{lower}
 \alias{lower}
-\title{Make a vector of the lower half of a square distance matrix}
+\title{Extract the lower triangle of a square matrix}
 \usage{
 lower(matrix)
 }
 \arguments{
-\item{matrix}{Square distance matrix with no row names.}
+\item{matrix}{Square matrix. Dimension names are permitted but are not
+retained in the output.}
 }
 \value{
-A vector of the lower half of the matrix
+A vector of length \code{choose(nrow(matrix), 2)} containing entries
+  for pairs \code{(2,1), (3,1), ..., (n,n - 1)}. This is the same ordering as
+  \code{matrix[lower.tri(matrix)]} and [To.From.ID()].
 }
 \description{
-This function will prepare and compile objects and commands for optimization with the GA package
+Returns matrix entries below the diagonal in the column-major order used by
+ResistanceGA2 pairwise responses, predictors, and keep vectors.
 }
 \details{
-This is a convenience function to obtain the lower half of a matrix, which is required as input for several other functions
+Pairwise vectors supplied to the same analysis must all be created
+  with the same population order. A warning is issued for a vector or a
+  nonsquare input.
 }
 \examples{
 m <- matrix(1:16, nrow = 4)
 lower(m)   # returns 6-element vector
+}
+\seealso{
+[To.From.ID()], [mlpe_data()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

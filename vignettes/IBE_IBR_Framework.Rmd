@@ -6,7 +6,7 @@ output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
-    number_sections: false
+    number_sections: true
 vignette: |
   %\VignetteIndexEntry{Joint Isolation by Environment and Isolation by Resistance}
   %\VignetteEngine{knitr::rmarkdown}
@@ -521,7 +521,7 @@ surfaces:
 
 ```{r ss-saved-plot, fig.width=7, fig.height=5}
 if (have_saved_outputs) {
-  plot(ss_out)
+  plot(ss_out, type = "ranking")
 }
 ```
 
@@ -529,8 +529,8 @@ The exact top-ranked surface can vary across systems, and with shallow search
 settings it can also vary across exploratory runs if no seed is set. The key
 interpretive question is whether at least one candidate resistance surface
 outranks the pure `Distance` model while `IBD + IBE` are already in the fixed
-effects. If it does, that is evidence for an additional path-based landscape
-effect.
+effects. If it does, the sampled data support an additional conditional
+association with path-based landscape distance.
 
 # Step 5: Run a Multi-Surface IBR Model Conditional on IBE
 
@@ -576,7 +576,7 @@ if (have_saved_outputs) {
 
 ```{r ms-saved-plot, fig.width=7, fig.height=5}
 if (have_saved_outputs) {
-  plot(ms_out)
+  plot(ms_out, type = "contribution")
 }
 ```
 
@@ -684,8 +684,8 @@ summary_bundle$baseline_table
 summary_bundle$ss_aicc
 summary_bundle$ms_aicc
 
-plot(ss_out)
-plot(ms_out)
+plot(ss_out, type = "ranking")
+plot(ms_out, type = "contribution")
 ```
 
 # Interpretation
@@ -732,3 +732,86 @@ The same workflow can be extended by:
   mismatch terms
 - moving from `gdistance` to `jl.prep()` if Circuitscape-based pair filtering
   or current maps are required
+
+# Quick reference: conditional IBE and IBR workflow
+
+```{r ibe-ibr-quick-reference, eval=FALSE}
+library(ResistanceGA2)
+library(terra)
+
+# 1. Build pairwise geographic and environmental covariates.
+pts <- terra::vect(samples[, 2:3], type = "points")
+pair_data <- mlpe_data(
+  response = lower(as.matrix(dist(samples[, 2:3]))),
+  distance = site_pairwise_dist(terra::crds(pts), name = "distance")$distance
+)
+
+site_env <- data.frame(
+  hli = sample_pops[[1]][, 1],
+  cti = sample_pops[[1]][, 2]
+)
+env_diff <- site_pairwise_diff(site_env)
+pair_data <- cbind(pair_data, env_diff)
+
+# 2. Fit baseline MLPE models before optimizing resistance.
+ibd_mod <- mlpe(
+  response ~ distance + (1 | pair),
+  data = pair_data,
+  pairs = c("from", "to")
+)
+ibe_mod <- mlpe(
+  response ~ distance + hli_diff + cti_diff + (1 | pair),
+  data = pair_data,
+  pairs = c("from", "to")
+)
+
+# 3. Prepare a conditional resistance optimization.
+gdist_inputs <- gdist.prep(
+  n.Pops = nrow(samples),
+  samples = pts,
+  response = pair_data$response,
+  covariates = pair_data[, c("distance", "hli_diff", "cti_diff")],
+  formula = response ~ distance + hli_diff + cti_diff,
+  method = "commuteDistance"
+)
+
+# 4. Optimize resistance while holding IBD and IBE terms in the model.
+ss_out <- SS_optim(
+  GA.inputs = GA.prep(
+    raster = {
+      x <- resistance_surfaces
+      if (inherits(x, "PackedSpatRaster")) x <- terra::unwrap(x)
+      x
+    },
+    Results.dir = file.path(tempdir(), "ibe-ibr-results")
+  ),
+  gdist.inputs = gdist_inputs
+)
+```
+
+**How to read the output:** The baseline models test whether geographic
+distance and endpoint environmental mismatch explain pairwise genetic structure
+before resistance is optimized. The conditional `SS_optim()` call asks whether
+the resistance distance term `cd` improves fit after those baseline terms are
+already included. A stable, positive `cd` coefficient and improved AICc support
+a conditional association between landscape permeability and the sampled
+genetic distances beyond geographic and environmental mismatch. They do not, by
+themselves, establish a causal landscape effect or out-of-sample prediction.
+
+# Summary of key functions
+
+| Function | Purpose |
+|---|---|
+| `mlpe_data()` | Build the pairwise data frame and shared-site metadata used by MLPE models |
+| `site_pairwise_diff()` | Convert site-level environmental covariates into absolute pairwise differences |
+| `site_pairwise_dist()` | Convert site-level covariates into multivariate pairwise environmental distances |
+| `mlpe()` | Fit baseline MLPE models before resistance optimization |
+| `gdist.prep()` | Prepare conditional resistance-distance inputs for optimization |
+| `SS_optim()` | Optimize resistance surfaces while conditioning on IBD or IBE covariates |
+| `MS_optim()` | Optimize multisurface resistance models under the same conditional framework |
+
+# See also
+
+- `vignette("GettingStarted", package = "ResistanceGA2")`, the core data and optimization workflow.
+- `vignette("ResistanceGA", package = "ResistanceGA2")`, full optimization examples and model comparison.
+- `vignette("Julia_Guide", package = "ResistanceGA2")`, using Circuitscape when current maps or Circuitscape-matched distances are required.

@@ -4,7 +4,12 @@
 \alias{MS_optim}
 \title{Simultaneous optimization of multiple resistance surfaces}
 \usage{
-MS_optim(gdist.inputs = NULL, jl.inputs = NULL, GA.inputs, diagnostic_plots = TRUE)
+MS_optim(
+  gdist.inputs = NULL,
+  jl.inputs = NULL,
+  GA.inputs,
+  diagnostic_plots = TRUE
+)
 }
 \arguments{
 \item{gdist.inputs}{Object from \code{\link{gdist.prep}}. Supply when optimizing with gdistance.}
@@ -16,12 +21,24 @@ MS_optim(gdist.inputs = NULL, jl.inputs = NULL, GA.inputs, diagnostic_plots = TR
 \item{diagnostic_plots}{Logical. Generate and save diagnostic plots? Default = \code{TRUE}.}
 }
 \value{
-An object of class \code{resga_ms_optim}: a named list with GA
-  summary, MLPE model, AICc table, distance matrices, percent contribution,
-  and \code{k} table.
+A list with class \code{resga_ms_optim}. It contains the fitted
+  \code{GA.summary}, the maximum-likelihood and REML MLPE fits
+  (\code{MLPE.model} and \code{MLPE.model_REML}), a one-row model-fit table
+  (\code{AICc.tab}), optimized resistance-distance matrix (\code{cd}), mean
+  proportional surface contributions (\code{percent.contribution}), and
+  parameter metadata (\code{k}). Optimized surfaces and tabular results are
+  also written beneath \code{GA.inputs$Results.dir}.
 }
 \description{
-Optimize multiple resistance surfsaces simultaneously using genetic algorithms
+Optimize multiple resistance surfaces simultaneously using a genetic algorithm.
+}
+\details{
+All supplied layers are transformed and combined during one GA
+  search. Percent contributions are spatial averages of each transformed
+  layer's fraction of the composite resistance surface. They describe the
+  fitted composite and are not independent regression effect sizes. Inspect
+  the final coefficient, response plot, and contribution plot together. Do
+  not multiply the output raster by the contribution percentages again.
 }
 \examples{
 \dontrun{
@@ -48,6 +65,10 @@ ms.out <- MS_optim(
   diagnostic_plots = FALSE
 )
 }
+}
+\seealso{
+[GA.prep()], [SS_optim()], [Combine_Surfaces()],
+  [summary.resga_ms_optim()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

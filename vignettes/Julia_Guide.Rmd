@@ -6,7 +6,7 @@ output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
-    number_sections: false
+    number_sections: true
 vignette: |
   %\VignetteIndexEntry{Using Julia and Circuitscape with ResistanceGA2}
   %\VignetteEngine{knitr::rmarkdown}
@@ -30,7 +30,7 @@ if (has_julia) {
   JULIA_HOME <- normalizePath(julia_bindir, winslash = "/", mustWork = TRUE)
   Sys.setenv(JULIA_BINDIR = JULIA_HOME)
 } else {
-  JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-1.11.4/bin/"
+  JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/"
 }
 
 knitr::opts_chunk$set(
@@ -91,7 +91,7 @@ Install the **current stable release** (e.g., Julia 1.11.x). Both 64-bit Windows
 - **macOS:** `/Applications/Julia-X.Y.app/Contents/Resources/julia/`
 - **Linux:** Wherever you extracted the tarball, typically `/opt/julia-X.Y.Z/`
 
-The Julia binary directory (`bin/`) is one level inside the installation root. For example, on Windows: `C:\Users\<username>\AppData\Local\Programs\Julia-1.11.4\bin\`
+The Julia binary directory (`bin/`) is one level inside the installation root. For example, on Windows: `C:\Users\<username>\AppData\Local\Programs\Julia-<version>\bin\`
 
 ## Verifying the Julia Installation
 
@@ -101,7 +101,7 @@ Open a terminal (Command Prompt, PowerShell, or bash) and run:
 julia --version
 ```
 
-You should see output like `julia version 1.11.4`. If the command is not found, Julia's `bin/` directory is not on your PATH. You may need to add it manually, or just supply the full path when configuring `ResistanceGA2`.
+You should see output like `julia version 1.x.y`. If the command is not found, Julia's `bin/` directory is not on your PATH. You may need to add it manually, or just supply the full path when configuring `ResistanceGA2`.
 
 ---
 
@@ -136,8 +136,8 @@ install.packages("JuliaConnectoR")
 `ResistanceGA2` needs to know where Julia's `bin/` directory is. Set this before calling any Julia-related functions:
 
 ```{r julia-home, eval=FALSE}
-# Replace with your actual Julia bin/ path
-JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-1.11.4/bin/"
+# Replace <version> with the installed Julia version.
+JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/"
 Sys.setenv(JULIA_BINDIR = JULIA_HOME)
 ```
 
@@ -150,10 +150,52 @@ To avoid setting this every session, add the `Sys.setenv()` line to your `.Rprof
 
 ```{r rprofile, eval=FALSE}
 # Add to ~/.Rprofile (or project-level .Rprofile):
-Sys.setenv(JULIA_BINDIR = "C:/Users/your-name/AppData/Local/Programs/Julia-1.11.4/bin/")
+Sys.setenv(JULIA_BINDIR = "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/")
 ```
 
 > **Note:** On Windows, use forward slashes (`/`) in path strings in R, even though Windows normally uses backslashes. `JuliaConnectoR` and `ResistanceGA2` normalize paths internally, but using forward slashes avoids escape-sequence issues.
+
+## How ResistanceGA2 Manages Julia Paths
+
+The Julia-facing helpers in `ResistanceGA2` are designed to keep your R session
+stable while still making Julia configuration explicit. You can either set
+`JULIA_BINDIR` once for the whole session, or pass the same path as
+`JULIA_HOME` to `jl.prep()`, `Run_CS.jl()`, or `Run_CS.ini()`.
+
+When you pass `JULIA_HOME`, the package temporarily points `JuliaConnectoR` to
+that Julia `bin/` directory and restores the previous `JULIA_BINDIR` value when
+the function exits. This matters when you work on a machine with multiple Julia
+versions, or when a project should use a specific Julia installation without
+leaving your global R session changed.
+
+```{r julia-helper-path-demo, eval=FALSE}
+# Record the session state before configuring the ResistanceGA2 Julia backend.
+old_bindir <- Sys.getenv("JULIA_BINDIR", unset = NA_character_)
+
+JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/"
+
+jl_inputs <- jl.prep(
+  n.Pops        = nrow(samples),
+  response      = lower(as.matrix(dist(samples[, 2:3]))),
+  CS_Point.File = terra::vect(samples[, 2:3], type = "points"),
+  JULIA_HOME    = JULIA_HOME,
+  run_test      = FALSE
+)
+
+# The package restores the previous value after jl.prep() returns.
+identical(Sys.getenv("JULIA_BINDIR", unset = NA_character_), old_bindir)
+```
+
+`ResistanceGA2` also loads `Circuitscape.jl` once per R session and Julia
+`bin/` path. The first call to `jl.prep()`, `Run_CS.jl()`, or `Run_CS.ini()`
+may still pay the Julia startup cost, but later calls with the same
+`JULIA_HOME` reuse the loaded Julia session.
+
+**How to read this setup:** `JULIA_HOME` is a project-level choice. It tells the
+package which Julia installation should run Circuitscape. `JULIA_BINDIR` is the
+environment variable used by `JuliaConnectoR` internally. In normal
+`ResistanceGA2` workflows, pass `JULIA_HOME` to the package function and let the
+helper manage `JULIA_BINDIR` for that call.
 
 ## Finding Julia's Path Automatically
 
@@ -376,7 +418,8 @@ cleaner than before.
 ```{r julia-s3-ss, eval=FALSE}
 class(ss_out)
 summary(ss_out)
-plot(ss_out)
+plot(ss_out, type = "response")
+plot(ss_out, type = "ranking")
 ```
 
 For multiple surfaces:
@@ -409,7 +452,8 @@ ms_out <- MS_optim(
 ```{r julia-s3-ms, eval=FALSE}
 class(ms_out)
 summary(ms_out)
-plot(ms_out)
+plot(ms_out, type = "response")
+plot(ms_out, type = "contribution")
 ```
 
 # Tuning and Troubleshooting
@@ -651,21 +695,94 @@ This can occur if Julia's memory or disk use causes the process to be killed. So
 The Julia backend provides Circuitscape-compatible pairwise resistance distances and cumulative current maps from within R. Once Julia and Circuitscape.jl are installed and `JULIA_BINDIR` is set, the interface is nearly identical to the `gdistance` workflow:
 
 ```
-jl.prep()       →   jl_inputs
-Run_CS.jl()     →   pairwise distances or current map
-SS_optim()      →   (pass jl.inputs instead of gdist.inputs)
-MS_optim()      →   (pass jl.inputs instead of gdist.inputs)
-all_comb()      →   (pass jl.inputs instead of gdist.inputs)
+jl.prep()       ->   jl_inputs
+Run_CS.jl()     ->   pairwise distances or current map
+SS_optim()      ->   pass jl.inputs instead of gdist.inputs
+MS_optim()      ->   pass jl.inputs instead of gdist.inputs
+all_comb()      ->   pass jl.inputs instead of gdist.inputs
 ```
 
 For iterative optimization on large landscapes or large sample sets, consider using `gdistance::commuteDistance()` for the optimization step and running Circuitscape once with the optimal parameters for final output.
+
+# Quick reference: the Julia workflow in one block
+
+```{r julia-quick-reference, eval=FALSE}
+library(ResistanceGA2)
+library(terra)
+
+# 1. Point ResistanceGA2 at the Julia bin/ directory for this project.
+JULIA_HOME <- Sys.getenv("JULIA_BINDIR")
+stopifnot(nzchar(JULIA_HOME), dir.exists(JULIA_HOME))
+
+# 2. Prepare the sample points and response vector.
+pts <- terra::vect(samples[, 2:3], type = "points")
+pairwise_genetic <- lower(as.matrix(dist(samples[, 2:3])))
+
+# 3. Build Circuitscape inputs. Use run_test = TRUE the first time on a machine.
+jl_inputs <- jl.prep(
+  n.Pops        = nrow(samples),
+  response      = pairwise_genetic,
+  CS_Point.File = pts,
+  JULIA_HOME    = JULIA_HOME,
+  run_test      = TRUE,
+  silent        = TRUE
+)
+
+# 4. Calculate pairwise Circuitscape distances for one surface.
+surface <- terra::subset(terra::unwrap(resistance_surfaces), "continuous")
+cs_vector <- Run_CS.jl(
+  jl.inputs  = jl_inputs,
+  r          = surface,
+  JULIA_HOME = JULIA_HOME
+)
+
+# 5. Use jl.inputs in optimization when Circuitscape output is required.
+surfaces <- resistance_surfaces
+if (inherits(surfaces, "PackedSpatRaster")) {
+  surfaces <- terra::unwrap(surfaces)
+}
+ga_inputs <- GA.prep(
+  raster = surfaces,
+  Results.dir = file.path(tempdir(), "rga2-julia-results")
+)
+
+ss_out <- SS_optim(
+  GA.inputs = ga_inputs,
+  jl.inputs = jl_inputs
+)
+```
+
+**How to read the output:** `jl.prep()` returns a configuration list that stores
+the sample locations, MLPE data frame, solver settings, and Julia path used by
+the Circuitscape engine. `Run_CS.jl()` returns the pairwise resistance distances
+that can be modeled like any other resistance-distance vector. `SS_optim()` and
+`MS_optim()` use the same optimization interface as the `gdistance` workflow,
+but each candidate surface is evaluated by Circuitscape through Julia.
+
+# Summary of key functions
+
+| Function | Purpose |
+|---|---|
+| `jl.prep()` | Prepare sample points, response data, solver settings, and Julia configuration for Circuitscape-based optimization |
+| `Run_CS.jl()` | Run the package's optimization-oriented Circuitscape wrapper and return pairwise distances, a matrix, or a current map |
+| `Run_CS.ini()` | Run Circuitscape with direct `.ini`-style options for advanced scenarios and debugging |
+| `GA.prep()` | Prepare the raster stack, transformation bounds, and GA control settings used by optimization functions |
+| `SS_optim()` | Optimize one resistance surface at a time using `jl.inputs` or `gdist.inputs` |
+| `MS_optim()` | Optimize a composite resistance surface from multiple layers using `jl.inputs` or `gdist.inputs` |
+
+# See also
+
+- `vignette("GettingStarted", package = "ResistanceGA2")`, the core package workflow and bundled data.
+- `vignette("ResistanceGA", package = "ResistanceGA2")`, full single-surface, multisurface, all-combinations, and bootstrap optimization examples.
+- `vignette("Circuitscape_INI", package = "ResistanceGA2")`, direct `.ini`-style Circuitscape control from R.
+- `vignette("Surface_Transformations", package = "ResistanceGA2")`, transformation families and how the GA searches them.
 
 ---
 
 # References
 
-McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551–1561.
+McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551-1561. <https://doi.org/10.1111/j.0014-3820.2006.tb00500.x>
 
 McRae, B. H., B. G. Dickson, T. H. Keitt, and V. B. Shah. 2008. Using circuit theory to model connectivity in ecology, evolution, and conservation. *Ecology* 89:2712–2724.
 
-Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638–1647.
+Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638-1647. <https://doi.org/10.1111/2041-210X.12984>

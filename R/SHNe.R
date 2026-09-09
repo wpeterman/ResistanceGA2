@@ -1,19 +1,32 @@
-#' Calculate distance-based Spatial-Heterogeneity-in-Ne (SHNe) metrics
+#' Calculate pairwise spatial heterogeneity in effective population size
 #'
-#' Use formulas from Prunier et al. to calculate di and dhm
+#' Calculates the pairwise \code{di} and \code{dhm} covariates described by
+#' Prunier et al. (2017) from site-level effective population sizes.
 #'
-#' @param n.samples Specify the number of samples (populations) included in your analysis
-#' @param pop.size Provide a vector of values that indicates Ne for each sampled population. These values should be ordered the same as your sample populations
-#' @param output Default is 'df', will return a data frame with distance measures. If 'matrix' is specified, then a list containing a matrix for each distance measure is produced.
-#' @return Either a data frame or a list of matrices containing the SHNe metrics
+#' @param n.samples Positive integer giving the number of sampled populations.
+#' @param pop.size Positive numeric vector of effective population sizes, ordered
+#'   to match the populations used in all other pairwise inputs.
+#' @param output Output representation: \code{"df"} returns lower-triangle
+#'   vectors and \code{"matrix"} returns square matrices.
+#' @return With \code{output = "df"}, a data frame with \code{choose(n.samples,
+#'   2)} rows and columns \code{dhm} and \code{di}, in [lower()] order. With
+#'   \code{output = "matrix"}, a named list of two \code{n.samples} square
+#'   matrices whose lower triangles contain those values.
+#'
+#' @details For populations \eqn{i} and \eqn{j}, the function calculates
+#'   \eqn{d_{hm} = -2N_iN_j/(N_i + N_j)} and
+#'   \eqn{d_i = (N_i + N_j)/(N_iN_j)}. These are demographic covariates. Their
+#'   coefficients in an MLPE model describe conditional associations and should
+#'   not be interpreted as causal effects without an appropriate study design.
 #' @author Bill Peterman <Peterman.73@@osu.edu>
-#' @references Prunier, J. G., V. Dubut, L. Chikhi, and S. Blanchet. 2017. Contribution of spatial heterogeneity in effective population sizes to the variance in pairwise measures of genetic differentiation. Methods in Ecology and Evolution 8:1866-1877.
+#' @references Prunier, J. G., V. Dubut, L. Chikhi, and S. Blanchet.
+#'   2017. Contribution of spatial heterogeneity in effective population sizes
+#'   to the variance in pairwise measures of genetic differentiation. Methods
+#'   in Ecology and Evolution 8:1866-1877.
+#'   \doi{10.1111/2041-210X.12820}
 #' 
 #' @export
-#' @author Bill Peterman <Peterman.73@@osu.edu>
-#' @usage SHNe(n.samples,
-#'             pop.size,
-#'             output = 'df')
+#' @seealso [site_pairwise_diff()], [mlpe_data()], [mlpe()]
 #'
 #' @examples
 #' Ne <- rep(c(5, 25, 100), each = 3)
@@ -23,12 +36,20 @@
 #' SHNe(n.samples = length(Ne), pop.size = Ne, output = "matrix")
 SHNe <- function(n.samples, 
                  pop.size, 
-                 output = 'df') {
-  di <- dhm <- matrix(0, n.samples, n.samples)
-  
-  if(!is.vector(pop.size)) {
-    pop.size <- pop.size[[1]]
+                 output = c("df", "matrix")) {
+  if (length(n.samples) != 1L || is.na(n.samples) || !is.numeric(n.samples) ||
+      n.samples < 2L || n.samples != floor(n.samples)) {
+    stop("'n.samples' must be a single integer greater than or equal to 2.")
   }
+  n.samples <- as.integer(n.samples)
+  if (!is.numeric(pop.size) || !is.null(dim(pop.size)) ||
+      length(pop.size) != n.samples ||
+      anyNA(pop.size) || any(!is.finite(pop.size)) || any(pop.size <= 0)) {
+    stop("'pop.size' must contain one positive finite value per population.")
+  }
+  output <- match.arg(output)
+
+  di <- dhm <- matrix(0, n.samples, n.samples)
   
   for(i in 1:n.samples){
     for(j in 1:n.samples) {
@@ -41,7 +62,7 @@ SHNe <- function(n.samples,
     } # Close j
   } # Close i
   
-  if(output == 'df') {
+  if(output == "df") {
     out  <- data.frame(dhm = lower(dhm),
                        di = lower(di))
   } else {

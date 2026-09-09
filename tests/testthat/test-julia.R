@@ -11,6 +11,26 @@ find_julia_bindir <- function() {
   }
 
   if (.Platform$OS.type == "windows") {
+    install_roots <- c(
+      file.path(Sys.getenv("LOCALAPPDATA", unset = ""), "Programs"),
+      Sys.getenv("ProgramFiles", unset = "")
+    )
+    install_roots <- install_roots[dir.exists(install_roots)]
+    julia_dirs <- unlist(lapply(install_roots, function(root) {
+      dirs <- list.dirs(root, recursive = FALSE, full.names = TRUE)
+      dirs[grepl("^Julia-[0-9]", basename(dirs), ignore.case = TRUE)]
+    }), use.names = FALSE)
+    if (length(julia_dirs) > 0L) {
+      versions <- suppressWarnings(numeric_version(
+        sub("^Julia-", "", basename(julia_dirs), ignore.case = TRUE)
+      ))
+      julia_dirs <- julia_dirs[order(versions, decreasing = TRUE, na.last = TRUE)]
+      candidates <- c(
+        candidates,
+        file.path(julia_dirs, "bin", "julia.exe")
+      )
+    }
+
     where_hits <- tryCatch(
       suppressWarnings(system2("where.exe", "julia", stdout = TRUE, stderr = FALSE)),
       error = function(e) character()
@@ -91,6 +111,76 @@ with_mocked_julia_ready <- function(code) {
     .package = "JuliaConnectoR"
   )
 }
+
+test_that("Julia bindir helpers restore prior environment state", {
+  original <- ResistanceGA2:::.rga_env_snapshot("JULIA_BINDIR")
+  on.exit(
+    ResistanceGA2:::.rga_restore_envvar("JULIA_BINDIR", original),
+    add = TRUE
+  )
+
+  previous_bindir <- tempfile("rga2-julia-prev-")
+  new_bindir <- tempfile("rga2-julia-new-")
+  dir.create(previous_bindir)
+  dir.create(new_bindir)
+  on.exit(unlink(c(previous_bindir, new_bindir), recursive = TRUE, force = TRUE), add = TRUE)
+
+  Sys.setenv(JULIA_BINDIR = previous_bindir)
+  snapshot <- ResistanceGA2:::.rga_env_snapshot("JULIA_BINDIR")
+
+  expect_identical(
+    ResistanceGA2:::.rga_set_julia_bindir(new_bindir),
+    normalizePath(new_bindir, winslash = "/", mustWork = TRUE)
+  )
+  expect_identical(
+    Sys.getenv("JULIA_BINDIR"),
+    normalizePath(new_bindir, winslash = "/", mustWork = TRUE)
+  )
+
+  ResistanceGA2:::.rga_restore_envvar("JULIA_BINDIR", snapshot)
+  expect_identical(Sys.getenv("JULIA_BINDIR"), previous_bindir)
+
+  Sys.unsetenv("JULIA_BINDIR")
+  snapshot <- ResistanceGA2:::.rga_env_snapshot("JULIA_BINDIR")
+  ResistanceGA2:::.rga_set_julia_bindir(new_bindir)
+  ResistanceGA2:::.rga_restore_envvar("JULIA_BINDIR", snapshot)
+  expect_identical(Sys.getenv("JULIA_BINDIR", unset = NA_character_), NA_character_)
+})
+
+test_that("Circuitscape loader caches repeated Julia imports by bindir", {
+  testthat::skip_if_not_installed("JuliaConnectoR")
+
+  original <- ResistanceGA2:::.rga_env_snapshot("JULIA_BINDIR")
+  on.exit(
+    ResistanceGA2:::.rga_restore_envvar("JULIA_BINDIR", original),
+    add = TRUE
+  )
+
+  state <- get(".rga_julia_state", envir = asNamespace("ResistanceGA2"))
+  old_key <- state$circuitscape_key
+  on.exit(state$circuitscape_key <- old_key, add = TRUE)
+  state$circuitscape_key <- NA_character_
+
+  julia_bindir <- tempfile("rga2-julia-cache-")
+  dir.create(julia_bindir)
+  on.exit(unlink(julia_bindir, recursive = TRUE, force = TRUE), add = TRUE)
+  ResistanceGA2:::.rga_set_julia_bindir(julia_bindir)
+
+  calls <- 0L
+  testthat::with_mocked_bindings(
+    {
+      ResistanceGA2:::.rga_ensure_circuitscape("testing cache")
+      ResistanceGA2:::.rga_ensure_circuitscape("testing cache")
+    },
+    juliaEval = function(...) {
+      calls <<- calls + 1L
+      TRUE
+    },
+    .package = "JuliaConnectoR"
+  )
+
+  expect_equal(calls, 1L)
+})
 
 test_that("Run_CS.jl auto-creates EXPORT.dir and returns a current map", {
   bindir <- skip_if_julia_unavailable()

@@ -25,13 +25,14 @@
 #'
 #' @author Bill Peterman \email{peterman.73@@osu.edu}
 #'
-#' @import GA ggplot2 gdistance terra
+#' @import GA ggplot2 terra
+#' @importClassesFrom gdistance TransitionLayer
 #' @importFrom lme4 mkMerMod lFormula glFormula mkGlmerDevfun optimizeGlmer mkLmerDevfun optimizeLmer GHrule
 #' @importFrom utils combn menu
 #' @importFrom ggExtra removeGrid ggMarginal
 #' @importFrom Matrix fac2sparse drop0
 #' @importFrom plyr arrange rbind.fill ldply create_progress_bar progress_text
-#' @importFrom dplyr mutate group_by summarise filter tally left_join dense_rank
+#' @importFrom dplyr mutate group_by summarise filter tally left_join dense_rank desc
 #' @importFrom MuMIn r.squaredGLMM
 #' @importFrom spdep dnearneigh nb2mat
 #' @importFrom grDevices dev.off tiff topo.colors
@@ -40,8 +41,6 @@
 #' @importFrom utils file_test read.csv read.delim read.table write.table
 #' @importFrom JuliaConnectoR juliaEval juliaCall juliaImport
 #' @importFrom parallel makeCluster detectCores stopCluster
-#' @importFrom doParallel registerDoParallel
-#' @importFrom foreach %do% %dopar% foreach
 "_PACKAGE"
 
 # Quiet R CMD check notes for NSE variables

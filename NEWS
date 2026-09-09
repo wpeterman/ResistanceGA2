@@ -1,3 +1,17 @@
+ResistanceGA2 1.2.0
+---------
+* Expanded documentation for all exported functions, fitted-result classes, model outputs, and interpretation
+* Revised all six vignettes to use the current API and provide clearer workflow guidance and result interpretation
+* Added informative print, summary, and response-plot methods for single-surface and multisurface optimization results
+* Reworked Diagnostic.Plots() to support vector, matrix, dist, and file inputs and to return the fitted model and plotted data
+* Corrected Resist.boot() to calculate holdout RMSE and added reproducible Windows-compatible parallel bootstrap execution
+* Added explicit bootstrap parallel controls to all_comb() and protected existing result directories from silent deletion
+* Hardened Windows parallel optimization by safely transferring SpatRaster inputs to workers and added regression coverage for single-surface, multisurface, and bootstrap workflows
+* Improved Julia discovery, environment restoration, Circuitscape loading, and current-map handling with live Julia integration tests
+* Reconciled optional dependencies and namespace imports for package-check compliance
+* Added CRAN submission metadata and losslessly compressed bundled fitted-result objects to reduce package size
+* Updated fixed-effect formula extraction for compatibility with current lme4 and reformulas releases
+
 ResistanceGA2 1.1.23
 ---------
 * Corrected the Beninde et al. 2024 reference title in the ResistanceGA and Surface_Transformations vignettes

@@ -2,49 +2,51 @@
 % Please edit documentation in R/GA_prep.R
 \name{GA.prep}
 \alias{GA.prep}
-\title{Create R object with genetic algorithm optimization settings}
+\title{Prepare resistance surfaces and genetic-algorithm settings}
 \usage{
-GA.prep(raster,
-               Results.dir = NULL,
-               min.cat = NULL,
-               max.cat = 1000,
-               max.cont = 1000,
-               shape.min = NULL,
-               shape.max = NULL,
-               cont.shape = NULL,
-               select.trans = NULL,
-               cat.levels = 15,
-               method = "LL",
-               k.value = 2,
-               pop.mult = 15,
-               percent.elite = 5,
-               type = "real-valued",
-               pcrossover = 0.85,
-               pmutation = 0.125,
-               maxiter = 1000,
-               run = NULL,
-               keepBest = TRUE,
-               population = gaControl(type)$population,
-               selection = gaControl(type)$selection,
-               crossover = "gareal_blxCrossover",
-               mutation = gaControl(type)$mutation,
-               pop.size = NULL,
-               parallel = FALSE,
-               gaisl = FALSE,
-               island.pop = 20,
-               numIslands = NULL,
-               migrationRate = NULL,
-               migrationInterval = NULL,
-               optim = FALSE,
-               optim.method = "L-BFGS-B", 
-               poptim = 0.0,
-               pressel = 1.00,
-               control = list(fnscale = -1, maxit = 100),
-               hessian = FALSE,
-               opt.digits = NULL,
-               seed = NULL,
-               monitor = TRUE,
-               quiet = FALSE)
+GA.prep(
+  raster,
+  Results.dir = NULL,
+  min.cat = NULL,
+  max.cat = 1000,
+  max.cont = 1000,
+  shape.min = NULL,
+  shape.max = NULL,
+  cont.shape = NULL,
+  select.trans = NULL,
+  cat.levels = 15,
+  method = "LL",
+  k.value = 2,
+  pop.mult = 15,
+  percent.elite = 5,
+  type = "real-valued",
+  pcrossover = 0.85,
+  pmutation = 0.125,
+  maxiter = 1000,
+  run = NULL,
+  keepBest = TRUE,
+  population = gaControl(type)$population,
+  selection = gaControl(type)$selection,
+  crossover = "gareal_blxCrossover",
+  mutation = gaControl(type)$mutation,
+  pop.size = NULL,
+  parallel = FALSE,
+  gaisl = FALSE,
+  island.pop = 20,
+  numIslands = NULL,
+  migrationRate = NULL,
+  migrationInterval = NULL,
+  optim = FALSE,
+  optim.method = "L-BFGS-B",
+  poptim = 0,
+  pressel = 1,
+  control = list(fnscale = -1, maxit = 100),
+  hessian = FALSE,
+  opt.digits = NULL,
+  seed = NULL,
+  monitor = TRUE,
+  quiet = FALSE
+)
 }
 \arguments{
 \item{raster}{A \code{SpatRaster} (from \pkg{terra}) with one or more layers.}
@@ -112,7 +114,11 @@ Monomolecular only, "R" = Ricker only. Default = "M"; see Details.}
 
 \item{pop.size}{Number of individuals to create each generation. If \code{gaisl = TRUE}, then this number is automatically calculated as \code{numIslands} * \code{island.pop}}
 
-\item{parallel}{A logical argument specifying if parallel computing should be used (TRUE) or not (FALSE, default) for evaluating the fitness function. You can also specify the number of cores to use.}
+\item{parallel}{Controls parallel fitness evaluation in the GA package. Use
+\code{FALSE} for serial execution, \code{TRUE} for the package-selected
+worker count, or a positive integer for an explicit worker count. PSOCK
+workers are used on Windows. Parallel evaluation requires the suggested
+\pkg{doParallel} package.}
 
 \item{gaisl}{Should the genetic algorithm use the islands parallel optimization? (Default = FALSE)}
 
@@ -124,7 +130,7 @@ Monomolecular only, "R" = Ricker only. Default = "M"; see Details.}
 
 \item{migrationInterval}{If \code{gaisl = TRUE}, an integer value specifying the number of iterations at which exchange of individuals takes place. This interval between migrations is called an epoch, and it is set at 10 by default.}
 
-\item{optim}{A logical defaulting to \code{FALSE} determining whether or not a local search using general-purpose optimisation algorithms should be used. See argument \code{optimArgs} for further details and finer control. Setting to TRUE has the potential to improve optimization accuracy, but will increase optimization time.}
+\item{optim}{A logical defaulting to \code{FALSE} determining whether or not a local search using general-purpose optimization algorithms should be used. See argument \code{optimArgs} for further details and finer control. Setting to TRUE has the potential to improve optimization accuracy, but will increase optimization time.}
 
 \item{optim.method}{The method to be used among those available in \code{\link[stats]{optim}} function. By default, the BFGS algorithm with box constraints is used, where the bounds are those provided in the \code{ga()} function call. Further methods are available as described in the Details section in help(optim).}
 
@@ -145,10 +151,19 @@ Monomolecular only, "R" = Ricker only. Default = "M"; see Details.}
 \item{quiet}{Logical. If TRUE, the objective function and step run time will not be printed to the screen after each step. Only \code{ga} summary information will be printed following each iteration. (Default = FALSE)}
 }
 \value{
-An R object that is a required input into optimization functions
+A named list used as \code{GA.inputs}. It contains the validated
+  resistance raster (\code{Resistance.stack} and \code{raster}), layer names
+  and inferred surface types, parameter indices and bounds, starting
+  suggestions, output directories, the objective and parameter-count rules,
+  random seed, and all standard or island-GA control settings. When
+  \code{Results.dir} is \code{"all.comb"} or \code{"all_comb"}, directory
+  fields are left \code{NULL} and an \code{inputs} list is retained so that
+  [all_comb()] can create replicate-specific settings.
 }
 \description{
-This function prepares and compiles objects and commands for optimization with the GA package
+Validates a multilayer resistance raster, classifies its layers as continuous
+or categorical, defines parameter bounds and starting values, and stores the
+settings used by [SS_optim()], [MS_optim()], and [all_comb()].
 }
 \details{
 Provide the resistance surfaces directly as a \code{SpatRaster}. If
@@ -181,7 +196,7 @@ will result in surface one only being optimized with Monomolecular transformatio
 
 Setting \code{gaisl = TRUE} has the potential greatly reduce the optimization run time, potentially with greater accuracy. This is a distributed multiple-population GA, where the population is partitioned into several subpopulations and assigned to separated islands. Independent GAs are executed in each island, and only occasionally sparse exchanges of individuals are performed among the islands. 
 
-It is recommended to first run GA optimization with the default settings
+It is recommended to first run GA optimization with the default settings.
 }
 \examples{
 ga.inputs <- GA.prep(
@@ -192,6 +207,9 @@ ga.inputs <- GA.prep(
 )
 
 ga.inputs$layer.names
+}
+\seealso{
+[SS_optim()], [MS_optim()], [all_comb()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

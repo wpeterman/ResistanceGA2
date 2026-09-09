@@ -200,6 +200,44 @@ test_that("Run_gdistance throws for invalid direct calls unless sentinel mode is
   )
 })
 
+test_that("Run_gdistance reports underlying diagnostics for direct-call failures", {
+  inputs <- list(
+    method = "costDistance",
+    samples = matrix(c(0, 0), ncol = 2),
+    directions = 4,
+    transitionFunction = function(x) 1 / mean(x)
+  )
+
+  expect_error(
+    Run_gdistance(gdist.inputs = inputs, r = 1),
+    "`r` must be a terra::SpatRaster.",
+    fixed = TRUE
+  )
+
+  expect_identical(
+    Run_gdistance(gdist.inputs = inputs, r = 1, return.error.value = TRUE),
+    -99999
+  )
+})
+
+test_that("dplyr desc is imported for bootstrap R2 ranking", {
+  desc_import <- get("desc", envir = asNamespace("ResistanceGA2"))
+  expect_identical(desc_import(c(1, 3, 2)), dplyr::desc(c(1, 3, 2)))
+})
+
+test_that("raster mean zero check avoids materializing raster values", {
+  r <- terra::rast(nrows = 2, ncols = 2, xmin = 0, xmax = 1, ymin = 0, ymax = 1)
+
+  terra::values(r) <- 0
+  expect_true(ResistanceGA2:::.rga_raster_mean_is_zero(r))
+
+  terra::values(r) <- c(0, 1, 0, 1)
+  expect_false(ResistanceGA2:::.rga_raster_mean_is_zero(r))
+
+  terra::values(r) <- NA_real_
+  expect_false(ResistanceGA2:::.rga_raster_mean_is_zero(r))
+})
+
 test_that("all_comb auto-creates and uses the requested results directory", {
   surfaces <- make_surface_stack_regression()
 
@@ -287,7 +325,8 @@ test_that("all_comb auto-creates and uses the requested results directory", {
                            iters,
                            obs,
                            genetic.mat,
-                           keep = NULL) {
+                           keep = NULL,
+                           n.cores = NULL) {
       data.frame(model = mod.names, support = 1)
     },
     .package = "ResistanceGA2"
@@ -590,7 +629,7 @@ test_that("all_comb can create a new subdirectory when results already exist", {
       Resist.boot = function(...) data.frame(model = "categorical.continuous", support = 1),
       .package = "ResistanceGA2"
     ),
-    detectCores = function(...) 4L,
+    detectCores = function(...) 32L,
     .package = "parallel"
   )
 
@@ -598,6 +637,7 @@ test_that("all_comb can create a new subdirectory when results already exist", {
 
   expect_type(out, "list")
   expect_length(created, 1L)
+  expect_true(file.exists(file.path(results_dir, "existing.txt")))
   expect_true(dir.exists(file.path(created, "rep_1")))
 })
 

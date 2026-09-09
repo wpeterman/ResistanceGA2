@@ -6,7 +6,7 @@ output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
-    number_sections: false
+    number_sections: true
 vignette: |
   %\VignetteIndexEntry{Getting Started with ResistanceGA2}
   %\VignetteEngine{knitr::rmarkdown}
@@ -44,20 +44,20 @@ All spatial inputs must now use the `terra` package. There is no fallback to `ra
 
 | Old | New |
 |-----|-----|
-| `RasterLayer`, `RasterStack` | `SpatRaster` — use `terra::rast()` |
-| `SpatialPoints`, `SpatialPointsDataFrame` | `SpatVector` — use `terra::vect()` |
+| `RasterLayer`, `RasterStack` | `SpatRaster`; use `terra::rast()` |
+| `SpatialPoints`, `SpatialPointsDataFrame` | `SpatVector`; use `terra::vect()` |
 | `raster::stack()`, `dropLayer()` | `terra::rast()`, `terra::subset()` |
 
-Bundled package datasets (`resistance_surfaces`, `raster_orig`, etc.) are stored as wrapped `SpatRaster` objects and unwrapped automatically when the package loads — no manual conversion needed.
+Bundled package datasets (`resistance_surfaces`, `raster_orig`, etc.) are stored as wrapped `SpatRaster` objects and unwrapped automatically when the package loads, so no manual conversion is needed.
 
 ## Removed features
 
 | Removed | Replacement |
 |---------|-------------|
-| `CS.prep()`, `Run_CS()` | `jl.prep()`, `Run_CS.jl()` — Julia/Circuitscape only |
+| `CS.prep()`, `Run_CS()` | `jl.prep()`, `Run_CS.jl()` for Julia/Circuitscape workflows |
 | `JuliaCall` dependency | `JuliaConnectoR` |
 | Standalone Circuitscape `.exe` | Julia + Circuitscape.jl |
-| `Grid.Search()` | No equivalent — use GA with restricted families |
+| `Grid.Search()` | No equivalent; use GA with restricted families |
 | `k.smooth` parameter | Removed; use `select.trans` in `GA.prep()` |
 | `SS_optim.scale()`, `MS_optim.scale()` | Merged into `SS_optim()`, `MS_optim()` |
 
@@ -354,7 +354,8 @@ The returned object has an S3 class with built-in `print()`, `summary()`, and `p
 class(ss_out)
 print(ss_out)
 summary(ss_out)
-plot(ss_out)
+plot(ss_out, type = "response")
+plot(ss_out, type = "ranking")
 ```
 
 ## Multisurface optimization
@@ -372,7 +373,8 @@ Multisurface results support the same style of inspection.
 ```{r ms-s3, eval=FALSE}
 class(ms_out)
 summary(ms_out)
-plot(ms_out)
+plot(ms_out, type = "response")
+plot(ms_out, type = "contribution")
 plot(ms_out, type = "fit")
 ```
 
@@ -446,6 +448,64 @@ The new S3 classes add a cleaner interactive layer on top of that structure.
 For larger or slower analyses, it is often worth running multiple replicates and
 checking for consistency in the top-supported surfaces and parameter estimates.
 
+# Quick reference: first complete workflow
+
+```{r getting-started-quick-reference, eval=FALSE}
+library(ResistanceGA2)
+library(terra)
+
+# 1. Load bundled surfaces and sample locations.
+surfaces <- resistance_surfaces
+if (inherits(surfaces, "PackedSpatRaster")) {
+  surfaces <- terra::unwrap(surfaces)
+}
+pts <- terra::vect(samples[, 2:3], type = "points")
+response <- lower(as.matrix(dist(samples[, 2:3])))
+
+# 2. Prepare GA settings and the distance engine.
+ga_inputs <- GA.prep(
+  raster = surfaces,
+  Results.dir = file.path(tempdir(), "rga2-results")
+)
+
+gdist_inputs <- gdist.prep(
+  n.Pops = nrow(samples),
+  samples = pts,
+  response = response,
+  method = "commuteDistance"
+)
+
+# 3. Run a small single-surface optimization for workflow testing.
+ss_out <- SS_optim(
+  GA.inputs = ga_inputs,
+  gdist.inputs = gdist_inputs
+)
+
+# 4. Interpret and compare fitted surfaces.
+summary(ss_out)                         # ranking and top-model coefficients
+plot(ss_out, type = "response")         # fitted response relationship
+plot(ss_out, type = "ranking")          # candidate model support
+```
+
+**How to read the workflow:** `GA.prep()` defines what the genetic algorithm is
+allowed to search. `gdist.prep()` or `jl.prep()` defines how resistance
+distances are calculated. `SS_optim()` fits one surface at a time and returns a
+ranked model object. Start with a small run to verify paths, data, and output
+interpretation, then increase `pop.size`, `maxiter`, and the number of
+replicates for production analyses.
+
+# Summary of key functions
+
+| Function | Purpose |
+|---|---|
+| `GA.prep()` | Prepare raster layers, transformation bounds, output directories, and GA control settings |
+| `gdist.prep()` | Prepare sample points and pairwise data for R-based distance calculations |
+| `jl.prep()` | Prepare sample points and pairwise data for Julia/Circuitscape distance calculations |
+| `SS_optim()` | Optimize each candidate resistance surface separately |
+| `MS_optim()` | Optimize a composite resistance surface from multiple layers |
+| `all_comb()` | Compare candidate surface combinations and optional replicate runs |
+| `Resist.boot()` | Summarize model support across pseudo-bootstrap subsamples |
+
 # Key Terms Glossary
 
 **Resistance surface:** A raster in which each cell value represents the cost of moving through that cell. High values mean high resistance (impeded movement).
@@ -468,7 +528,7 @@ checking for consistency in the top-supported surfaces and parameter estimates.
 
 ---
 
-# Other Vignettes
+# See also
 
 | Vignette | Description |
 |---|---|
@@ -508,12 +568,12 @@ vignette("Julia_Guide",          package = "ResistanceGA2")
 
 # References
 
-Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361–372.
+Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361-372. <https://doi.org/10.1198/108571102320>
 
-Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638–1647.
+Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638-1647. <https://doi.org/10.1111/2041-210X.12984>
 
 Peterman, W. E., G. M. Connette, R. D. Semlitsch, and L. S. Eggert. 2014. Ecological resistance surfaces predict fine-scale genetic differentiation in a terrestrial woodland salamander. *Molecular Ecology* 23:2402–2413.
 
-McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551–1561.
+McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551-1561. <https://doi.org/10.1111/j.0014-3820.2006.tb00500.x>
 
 Beninde, J., J. Wittische, and A. C. Frantz. 2024. Quantifying uncertainty in inferences of landscape genetic resistance due to choice of individual-based genetic distance metric. *Molecular Ecology Resources* 24:e13831.

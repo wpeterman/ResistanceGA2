@@ -16,7 +16,7 @@
 }
 
 .rga_fixed_effect_label <- function(fit.mod) {
-  fixed_formula <- lme4::nobars(stats::formula(fit.mod))
+  fixed_formula <- reformulas::nobars(stats::formula(fit.mod))
   terms_object <- stats::terms(fixed_formula)
   fixed_terms <- attr(terms_object, "term.labels", exact = TRUE)
 

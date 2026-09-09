@@ -4,28 +4,27 @@
 \alias{mlpe_rga}
 \title{Legacy MLPE wrapper with an explicit ZZ-matrix interface}
 \usage{
-mlpe_rga(formula,
-                data,
-                REML = FALSE,
-                ZZ = NULL,
-                keep = NULL,
-                ...)
+mlpe_rga(formula, data, REML = FALSE, ZZ = NULL, keep = NULL, ...)
 }
 \arguments{
-\item{formula}{\code{lme4} style mixed effects model equation.}
+\item{formula}{An \code{lme4}-style mixed-effects formula.}
 
-\item{data}{data frame containing vectors of values from the lower half of genetic/resistance distance matrices}
+\item{data}{Data frame containing aligned pairwise response, predictor, and
+endpoint variables.}
 
-\item{REML}{Logical. If TRUE, mixed effects model will be fit using restricted maximum likelihood. Default = FALSE}
+\item{REML}{Logical. Fit a linear model by restricted maximum likelihood?
+Default is \code{FALSE}. Generalized models cannot use REML.}
 
-\item{ZZ}{The sparse matrix object for the MLPE model. The function will automatically create this object, but it can be specified directly from the output of \code{gdist.prep} or \code{jl.prep} (Default = NULL)}
+\item{ZZ}{Optional sparse MLPE design matrix. It is inferred for a complete
+pairwise data set when neither \code{ZZ} nor pair metadata is supplied.}
 
-\item{keep}{A vector consisting of 1 (keep) or 0 (drop) for each pairwise observation in \code{data}. An option if you do not want to assess all pairiwse observations in the MLPE model.}
+\item{keep}{Optional binary or logical vector selecting rows of \code{data}.}
 
 \item{...}{Additional arguments passed to \code{\link[lme4]{glFormula}} (e.g., \code{family})}
 }
 \value{
-A lmer object from the fitted model
+A fitted \code{lmerMod} or \code{glmerMod} object, depending on
+  whether a generalized-model family is supplied through \code{...}.
 }
 \description{
 This function is retained for backward compatibility and internal
@@ -80,9 +79,15 @@ out.pois <- mlpe_rga(formula = y.pois ~ x + (1 | pop),
                         keep = keep)
 }
 \references{
-Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. Journal of Agricultural, Biological, and Environmental Statistics 7:361-372.
+Clarke, R. T., P. Rothery, and A. F. Raybould. 2002.
+  Confidence limits for regression relationships between distance matrices:
+  Estimating gene flow with distance. Journal of Agricultural, Biological,
+  and Environmental Statistics 7:361-372.
+  \doi{10.1198/108571102320}
+}
+\seealso{
+[mlpe()], [mlpe_data()], [MLPE.lmm()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>
 }
-\keyword{internal}

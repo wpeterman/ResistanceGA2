@@ -113,7 +113,8 @@ Resistance.Opt_single <-
 
       # gdistance ---------------------------------------------------------------
       if (!is.null(gdist.inputs)) {
-        if (mean(terra::values(r), na.rm = TRUE) == 0) {
+        r.mean <- as.numeric(terra::global(r, "mean", na.rm = TRUE)[1, 1])
+        if (is.finite(r.mean) && r.mean == 0) {
           obj.func.opt <- -99999
         } else {
           cd <- try(
@@ -157,12 +158,12 @@ Resistance.Opt_single <-
           }
         }
         rm(cd, r)
-        gc()
       }
 
       # Julia / Circuitscape ----------------------------------------------------
       if (!is.null(jl.inputs)) {
-        if (mean(terra::values(r), na.rm = TRUE) == 0) {
+        r.mean <- as.numeric(terra::global(r, "mean", na.rm = TRUE)[1, 1])
+        if (is.finite(r.mean) && r.mean == 0) {
           obj.func.opt <- -99999
         } else {
           cd <- try(Run_CS.jl(jl.inputs, r), silent = TRUE)
@@ -190,7 +191,8 @@ Resistance.Opt_single <-
 
     rt <- Sys.time() - t1
     if (!quiet) {
-      cat(paste0("\t", "Iteration took ", round(rt, 2), " seconds\n"))
+      cat(sprintf("\tIteration took %.2f seconds\n",
+                  as.numeric(rt, units = "secs")))
       cat(paste0("\t", method, " = ", round(obj.func.opt, 4), "\n\n"))
       if (!is.null(iter) && GA.inputs$surface.type[iter] != "cat" && !is.na(equation)) {
         EQ <- .eq_name(equation)
@@ -198,7 +200,6 @@ Resistance.Opt_single <-
       }
     }
 
-    gc()
     if (!is.null(GA.inputs$opt.digits)) {
       return(round(obj.func.opt, GA.inputs$opt.digits))
     }

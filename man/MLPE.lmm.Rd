@@ -4,29 +4,40 @@
 \alias{MLPE.lmm}
 \title{Legacy convenience wrapper for a single MLPE resistance predictor}
 \usage{
-MLPE.lmm(resistance, 
-                pairwise.genetic, 
-                REML = FALSE, 
-                ID = NULL, 
-                ZZ = NULL,
-                scale = TRUE)
+MLPE.lmm(
+  resistance,
+  pairwise.genetic,
+  REML = FALSE,
+  ID = NULL,
+  ZZ = NULL,
+  scale = TRUE
+)
 }
 \arguments{
 \item{resistance}{Path to a Circuitscape resistance output file, or a
 vector, matrix, or \code{dist} object of pairwise resistance distances.}
 
-\item{pairwise.genetic}{Lower half of pairwise genetic distance matrix}
+\item{pairwise.genetic}{Numeric genetic-distance vector in the same
+lower-triangle order as \code{resistance}.}
 
-\item{REML}{Logical. If TRUE, mixed effects model will be fit using restricted maximum likelihood. Default = FALSE}
+\item{REML}{Logical. Fit using restricted maximum likelihood? Use
+\code{FALSE} for likelihood-based comparison of models with different
+fixed effects and \code{TRUE} for final coefficient estimation.}
 
-\item{ID}{The to_from ID list for the MLPE model. The function will automatically create this object, but it can be specified directly from the output of \code{gdist.prep} or \code{jl.prep} (Default = NULL)}
+\item{ID}{Optional pair-identifier data frame from [gdist.prep()] or
+[jl.prep()]. It is constructed automatically for a complete set of pairs.}
 
-\item{ZZ}{The sparse matrix object for the MLPE model. The function will automatically create this object, but it can be specified directly from the output of \code{gdist.prep} or \code{jl.prep} (Default = NULL)}
+\item{ZZ}{Optional sparse MLPE design matrix corresponding to \code{ID}.
+Supply this only for a legacy workflow that requires an explicit design.}
 
-\item{scale}{Specify whether the pairwise distance values be scaled and centered (Default = TRUE)}
+\item{scale}{Logical. Center and standardize resistance distances before
+fitting? Default is \code{TRUE}.}
 }
 \value{
-A lmer object from the fitted model
+A fitted \code{lmerMod} object. Use \code{summary()} for fixed-effect
+  estimates and uncertainty, \code{fitted()} and \code{residuals()} for
+  diagnostics, and \code{AIC()} only for maximum-likelihood fits compared on
+  the same observations.
 }
 \description{
 This function accepts a vector, matrix, \code{dist} object, or file path for a
@@ -37,22 +48,37 @@ which support explicit endpoint-pair columns, omitted observations, and
 multiple dyadic random-intercept terms.
 }
 \details{
-An AIC value will only be returned if \code{REML = FALSE}
+The resistance coefficient estimates the conditional association
+  between genetic and resistance distance after accounting for the MLPE
+  covariance structure. It is not, by itself, a causal effect or evidence of
+  predictive transfer to new landscapes. When \code{scale = TRUE}, the
+  coefficient is the expected response change for a one-standard-deviation
+  increase in resistance distance.
 }
 \examples{
-\dontrun{
+set.seed(10)
+xy <- matrix(stats::runif(12), ncol = 2)
+genetic <- lower(as.matrix(stats::dist(xy)))
+resistance <- lower(as.matrix(stats::dist(cbind(xy[, 1], xy[, 2]^2))))
+
 fit <- MLPE.lmm(
-  resistance = lower(resist_list[[1]]),
-  pairwise.genetic = lower(Dc_list[[1]])
+  resistance = resistance,
+  pairwise.genetic = genetic,
+  REML = TRUE
 )
 
 summary(fit)
 }
-}
 \references{
-Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. Journal of Agricultural, Biological, and Environmental Statistics 7:361-372.
+Clarke, R. T., P. Rothery, and A. F. Raybould. 2002.
+  Confidence limits for regression relationships between distance matrices:
+  Estimating gene flow with distance. Journal of Agricultural, Biological,
+  and Environmental Statistics 7:361-372.
+  \doi{10.1198/108571102320}
+}
+\seealso{
+[mlpe_data()], [mlpe()], [Diagnostic.Plots()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>
 }
-\keyword{internal}

@@ -15,35 +15,46 @@
 #' @param GA.inputs Object created from running
 #'   \code{\link[ResistanceGA2]{GA.prep}}. Be sure that
 #'   \code{Results.dir = "all.comb"} was used when creating this object.
-#' @param results.dir Directory to write and save analysis results. If the
-#'   directory does not exist, it will be created automatically. Any existing
-#'   files located in this directory may be deleted after confirmation.
-#' @param max.combination The maximum number of surfaces to include in the all combinations analysis (Default = 4). Alternatively, specify a vector with the minimum and maximum number of surfaces to combine (e.g., c(2,4). If the minimum > 1, then the single surface optimization will be skipped.
-#' @param iters Number of bootstrap iterations to be conducted (Default = 1000)
-#' @param sample.prop Proportion of observations to be sampled each iteration (Default = 0.75)
-#' @param replicate The number of times to replicate the GA optimization process for each surface (Default = 1)
-#' @param nlm (NOT CURRENTLY IMPLEMENTED) Logical, if TRUE, the final step of optimization will use nlm to fine-tune parameter estimates. This may lead to overfitting in some cases. (Default = FALSE)
-#' @param dist_mod Logical, if TRUE, a Distance model will be calculated and added to the output table (default = TRUE)
-#' @param null_mod Logical, if TRUE, an intercept-only model will be calculated and added to the output table (Default = TRUE)
-#' @param ... Additional arguments (Not currently used)
+#' @param results.dir Directory in which to write the analysis. A nonempty
+#'   directory is used only after interactive confirmation; the user may instead
+#'   choose a new time-stamped subdirectory.
+#' @param max.combination Maximum number of surfaces per candidate model, or a
+#'   two-element vector giving the minimum and maximum. A minimum greater than
+#'   one skips single-surface optimization. Values cannot exceed the number of
+#'   raster layers.
+#' @param iters Positive integer giving the number of population-subsampling
+#'   iterations passed to [Resist.boot()]. Default is 1000.
+#' @param sample.prop Proportion of populations used to fit each bootstrap
+#'   model. Default is 0.75; see [Resist.boot()].
+#' @param replicate Positive integer giving the number of independent GA runs
+#'   for each candidate set. Default is 1.
+#' @param nlm Reserved for a possible final nonlinear optimization step. This
+#'   feature is not implemented and must remain \code{FALSE}.
+#' @param dist_mod Logical. Include a geographic-distance baseline in the
+#'   candidate set? Default is \code{TRUE}.
+#' @param null_mod Logical. Include an intercept-only baseline? Default is
+#'   \code{TRUE}.
+#' @param n.cores Number of parallel workers used by [Resist.boot()].
+#'   \code{NULL} or \code{1} runs the bootstrap serially. GA fitness
+#'   parallelism is controlled separately by \code{GA.inputs$parallel}.
+#' @param ... Reserved for backward compatibility. Additional arguments are not
+#'   currently used.
 
-#' @return An object of class \code{resga_all_comb}. This function optimizes
-#'   resistance surfaces in isolation using
-#'   \code{\link[ResistanceGA2]{SS_optim}}, followed by multisurface
-#'   optimization using \code{\link[ResistanceGA2]{MS_optim}}, and then
-#'   conducts a bootstrap analysis.
-#' @usage all_comb(gdist.inputs = NULL,
-#'                 jl.inputs = NULL,
-#'                 GA.inputs,
-#'                 results.dir,
-#'                 max.combination = 4,
-#'                 iters = 1000,
-#'                 replicate = 1,
-#'                 sample.prop = 0.75,
-#'                 nlm = FALSE,
-#'                 dist_mod = TRUE,
-#'                 null_mod = TRUE,
-#'                 ...)
+#' @return An object with class \code{resga_all_comb}. For one replicate, the
+#'   object contains \code{summary.table}, \code{boot.results}, model metadata
+#'   (\code{all.k}), resistance-distance matrices (\code{all.cd}), the genetic
+#'   distance matrix, and the underlying \code{ss.results} and
+#'   \code{ms.results}. With multiple replicates, these elements are nested in
+#'   named \code{rep_1}, \code{rep_2}, and subsequent lists. CSV summaries and
+#'   serialized optimization outputs are also written beneath
+#'   \code{results.dir}.
+#'
+#' @details Candidate-set comparisons are valid only for models fitted to the
+#'   same response and retained population pairs. GA replication evaluates
+#'   numerical stability of the optimizer. Population subsampling evaluates how
+#'   candidate rankings change across sampled population sets. Neither is a
+#'   substitute for inspecting fitted coefficients, diagnostic plots, or the
+#'   scientific plausibility of each surface.
 #' @author Bill Peterman <Peterman.73@@osu.edu>
 #' @export
 #' 
@@ -72,9 +83,12 @@
 #'   results.dir = results_dir,
 #'   max.combination = 2,
 #'   iters = 10,
-#'   replicate = 1
+#'   replicate = 1,
+#'   n.cores = 2
 #' )
 #' }
+#' @seealso [SS_optim()], [MS_optim()], [Resist.boot()],
+#'   [summary.resga_all_comb()]
 
 all_comb <- function(gdist.inputs = NULL,
                      jl.inputs = NULL,
@@ -87,28 +101,51 @@ all_comb <- function(gdist.inputs = NULL,
                      nlm = FALSE,
                      dist_mod = TRUE,
                      null_mod = TRUE,
+                     n.cores = NULL,
                      ...) {
-  
-  if(!exists('results.dir')) 
-    return(cat("ERROR: An empty results directory must be specified"))
-  
-  if(!exists('gdist.inputs')) 
-    return(cat("ERROR: Please specify gdist.inputs"))
-  
-  # if(!is.null('CS.inputs')) 
-  #   return(cat("ERROR: All combinations analysis cannot currently be done using CIRCUITSCAPE"))
-  
-  if(!exists('GA.inputs')) 
-    return(cat("ERROR: Please specify GA.inputs"))
+  if (missing(results.dir) || length(results.dir) != 1L || is.na(results.dir) ||
+      !nzchar(results.dir)) {
+    stop("'results.dir' must be a single, nonempty directory path.")
+  }
+  if (missing(GA.inputs) || !is.list(GA.inputs)) {
+    stop("'GA.inputs' must be an object returned by GA.prep().")
+  }
+  if (is.null(gdist.inputs) == is.null(jl.inputs)) {
+    stop("Supply exactly one of 'gdist.inputs' or 'jl.inputs'.")
+  }
+  if (!identical(nlm, FALSE)) {
+    stop("'nlm' must be FALSE because the nonlinear refinement is not implemented.")
+  }
+  if (length(iters) != 1L || is.na(iters) || !is.numeric(iters) ||
+      iters < 1L || iters != floor(iters)) {
+    stop("'iters' must be a single positive integer.")
+  }
+  if (length(replicate) != 1L || is.na(replicate) || !is.numeric(replicate) ||
+      replicate < 1L || replicate != floor(replicate)) {
+    stop("'replicate' must be a single positive integer.")
+  }
+  if (length(sample.prop) != 1L || is.na(sample.prop) ||
+      !is.numeric(sample.prop) || sample.prop <= 0 || sample.prop >= 1) {
+    stop("'sample.prop' must be a single number between 0 and 1.")
+  }
+  n.cores <- .resist_boot_cores(n.cores)
   
   if(!is.null(GA.inputs$Results.dir) & 
      !is.null(GA.inputs$Write.dir) &
      !is.null(GA.inputs$Plots.dir)) {
-    return(cat("ERROR: Please correctly specify the `Results.dir` as 'all.comb' when running GA.prep"))
+    stop("Create 'GA.inputs' with Results.dir = 'all.comb' before calling all_comb().")
   }
-  
-  if(length(max.combination) > 2) {
-    return(cat("ERROR: Please specify either a single value or a vector with the minimum and maximum value"))
+
+  if (!is.numeric(max.combination) || length(max.combination) < 1L ||
+      length(max.combination) > 2L || anyNA(max.combination) ||
+      any(max.combination < 1) || any(max.combination != floor(max.combination))) {
+    stop("'max.combination' must contain one or two positive integers.")
+  }
+  if (length(max.combination) == 2L && max.combination[1] > max.combination[2]) {
+    stop("The minimum in 'max.combination' cannot exceed the maximum.")
+  }
+  if (max(max.combination) > GA.inputs$n.layers) {
+    stop("'max.combination' cannot exceed the number of raster layers.")
   }
   
   results.dir <- paste0(
@@ -126,19 +163,6 @@ all_comb <- function(gdist.inputs = NULL,
   
   dir.files <- list.files(results.dir)
   
-  dotargs <- list(...)
-  if(is.null(dotargs$cluster)) dotargs$cluster <- FALSE
-  if(parallel::detectCores() > 16) dotargs$cluster <- TRUE
-  
-  if(isTRUE(dotargs$cluster) && length(dir.files) != 0) {
-    unlink(dir(results.dir, 
-               full.names = TRUE),
-           recursive = TRUE,
-           force = T)
-  } 
-  
-  dir.files <- list.files(results.dir)
-  
   if(length(dir.files) != 0) {
     q <- yn.question(cat(
       paste0("This function is about to delete all files and folders in '", results.dir, "'"),
@@ -151,6 +175,7 @@ all_comb <- function(gdist.inputs = NULL,
       dir.NAME <- floor(as.numeric(as.POSIXct(Sys.time())))
       dir.create(path = paste0(results.dir, "all_comb_", dir.NAME))
       results.dir <- paste0(results.dir, "all_comb_", dir.NAME, "/")
+      message("Using new results subdirectory: ", results.dir)
     } else if(q == FALSE) { # Stop function
       return(cat("Function stopped"))
     } else { # Remove exisiting folder
@@ -512,7 +537,8 @@ all_comb <- function(gdist.inputs = NULL,
                                   sample.prop = sample.prop,
                                   iters = iters,
                                   obs = obs,
-                                  genetic.mat = genetic.mat)
+                                  genetic.mat = genetic.mat,
+                                  n.cores = n.cores)
     } else {
       obs <- jl.inputs$n.Pops
       genetic.mat <- matrix(0, obs, obs)
@@ -525,7 +551,8 @@ all_comb <- function(gdist.inputs = NULL,
                                   iters = iters,
                                   obs = obs,
                                   genetic.mat = genetic.mat,
-                                  keep = jl.inputs$keep)
+                                  keep = jl.inputs$keep,
+                                  n.cores = n.cores)
     }
     
     # Write AICc table and Boot Results to replicate results directory

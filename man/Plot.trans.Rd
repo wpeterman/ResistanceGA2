@@ -4,16 +4,18 @@
 \alias{Plot.trans}
 \title{Plot continuous surface transformation}
 \usage{
-Plot.trans(PARM,
-                  Resistance,
-                  transformation,
-                  print.dir,
-                  marginal.plot,
-                  marg.type,
-                  Name)
+Plot.trans(
+  PARM,
+  Resistance,
+  transformation,
+  print.dir = NULL,
+  marginal.plot = TRUE,
+  marg.type = "histogram",
+  Name = "layer"
+)
 }
 \arguments{
-\item{PARM}{Parameters to transform conintuous surface or resistance values of categorical surface. A vector of two parameters is required. The first term is the value of shape parameter (c), and the second term is the value of maximum scale parameter (b)}
+\item{PARM}{Parameters to transform a continuous surface or resistance values of a categorical surface. A vector of two parameters is required. The first term is the value of shape parameter (c), and the second term is the value of maximum scale parameter (b)}
 
 \item{Resistance}{A \code{SpatRaster} resistance surface, or a numeric vector of length 2 giving \code{c(min, max)} values.}
 
@@ -28,7 +30,9 @@ Plot.trans(PARM,
 \item{Name}{Name of resistance surface being transformed (optional). This will be added to the output file name.}
 }
 \value{
-plot of transformed resistance values against original resistance values
+A \code{ggplot} object, or a \code{ggExtraPlot} object when a
+  marginal distribution is requested. If \code{print.dir} is supplied, a
+  TIFF copy is written there and the plot object is returned invisibly.
 }
 \description{
 Plots a transformed continuous resistance surface against the original resistance values
@@ -67,6 +71,9 @@ Plot.trans(
   transformation = "Monomolecular",
   marginal.plot = FALSE
 )
+}
+\seealso{
+[Resistance.tran()], [GA.prep()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

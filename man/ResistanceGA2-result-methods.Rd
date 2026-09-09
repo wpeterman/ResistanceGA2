@@ -42,8 +42,10 @@
 
 \method{plot}{resga_ss_optim}(
   x,
+  type = c("response", "ranking"),
   metric = c("AICc", "delta.AICc", "R2m", "LL"),
   top_n = 10L,
+  model = NULL,
   main = NULL,
   ...
 )
@@ -56,7 +58,7 @@
 
 \method{plot}{resga_ms_optim}(
   x,
-  type = c("contribution", "fit"),
+  type = c("response", "contribution", "fit"),
   metric = c("mean", "AICc", "R2m", "LL"),
   top_n = 10L,
   main = NULL,
@@ -80,23 +82,92 @@
 \arguments{
 \item{x}{A ResistanceGA2 result object.}
 
-\item{n}{Number of rows to display in the printed summary.}
+\item{n}{A positive integer giving the maximum number of table rows to print.}
 
-\item{...}{Additional arguments passed to plotting methods.}
+\item{...}{Additional graphical arguments passed to \code{plot()} or
+\code{barplot()}.}
 
 \item{object}{A ResistanceGA2 result object.}
 
-\item{metric}{Ranking metric to visualize.}
+\item{metric}{Character string naming the model-support metric to plot. Lower
+values are better for AIC, AICc, delta AICc, rank, and RMSE. Higher values
+are better for model weight, percent top-ranked, R-squared, and
+log-likelihood.}
 
-\item{top_n}{Maximum number of rows to display in a plot.}
+\item{top_n}{A positive integer giving the maximum number of models or
+surfaces to display.}
 
-\item{main}{Optional plot title.}
+\item{main}{Optional character string used as the plot title.}
 
-\item{type}{Plot type for multisurface optimization results.}
+\item{type}{Plot to draw. For single-surface results, use
+\code{"response"} for observed response against marginal fitted values or
+\code{"ranking"} for a model-support bar plot. For multisurface results,
+use \code{"response"}, \code{"contribution"}, or \code{"fit"}.}
+
+\item{model}{Optional model name for a single-surface response plot. The
+top-ranked model is used by default.}
+}
+\value{
+The \code{print()} methods return \code{x} invisibly. The
+  \code{summary()} methods return a named list with the class shown below:
+  \itemize{
+    \item \code{summary.resga_bootstrap}: \code{n_models},
+      \code{best_surface}, \code{metric}, ranked \code{table}, and print
+      limit \code{n}.
+    \item \code{summary.resga_ss_optim}: model counts, top surface and AICc,
+      run time, ranked \code{table}, the top fitted \code{model}, its
+      \code{fixed_effects} table, and print limit \code{n}.
+    \item \code{summary.resga_ms_optim}: top surface, \code{fit_table},
+      \code{contribution_table}, fitted \code{model},
+      \code{fixed_effects}, and print limit \code{n}.
+    \item \code{summary.resga_all_comb}: whether the analysis contains
+      replicated runs, the number of runs, top models by run, replicate
+      consensus, and the single-run model and bootstrap tables when
+      applicable.
+  }
+  The \code{plot()} methods return the data shown in the plot invisibly.
+  Response plots return columns \code{observed} and \code{fitted}, where
+  \code{fitted} excludes MLPE random effects and is on the response scale.
 }
 \description{
-Lightweight S3 methods that provide concise printing, summaries, and quick
-ranking plots for optimization and bootstrap outputs returned by
+S3 methods that provide concise printing, structured summaries, fitted
+response plots, and model-support plots for outputs returned by
 \code{\link{Resist.boot}}, \code{\link{SS_optim}}, \code{\link{MS_optim}},
 and \code{\link{all_comb}}.
+}
+\details{
+The response plot compares observed values with predictions from the fixed
+effects of the fitted MLPE model. The dashed one-to-one line marks exact
+agreement. Systematic curvature or changing vertical spread indicates that
+the fitted mean or variance structure may be inadequate. This plot is a
+diagnostic, not evidence that an optimized resistance surface will predict
+new populations or landscapes.
+
+Model-support plots retain the scale of the selected metric. AIC and AICc
+values are meaningful only within the candidate set fitted to the same
+response and observations. Percent contributions describe the fitted
+composite surface; they are not independent effect sizes and should not be
+applied to the component rasters a second time.
+}
+\examples{
+ss <- readRDS(system.file(
+  "extdata", "vignette-results", "ss_optim_results.rds",
+  package = "ResistanceGA2"
+))
+summary(ss)
+plot(ss, type = "response")
+plot(ss, type = "ranking", metric = "AICc")
+
+ms <- readRDS(system.file(
+  "extdata", "vignette-results", "ms_optim_results.rds",
+  package = "ResistanceGA2"
+))
+summary(ms)
+plot(ms, type = "contribution")
+
+}
+\seealso{
+\code{\link{SS_optim}}, \code{\link{MS_optim}},
+  \code{\link{all_comb}}, \code{\link{Resist.boot}},
+  \code{\link{Diagnostic.Plots}}
 }

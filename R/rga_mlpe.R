@@ -10,12 +10,16 @@
 #' Runs MLPE as detailed by Clarke et al. (2002) using a standard \code{lme4}
 #' formula and either inferred or supplied dyadic random-effect structure.
 #'
-#' @param formula \code{lme4} style mixed effects model equation.
-#' @param data data frame containing vectors of values from the lower half of genetic/resistance distance matrices
-#' @param REML Logical. If TRUE, mixed effects model will be fit using restricted maximum likelihood. Default = FALSE
-#' @param ZZ The sparse matrix object for the MLPE model. The function will automatically create this object, but it can be specified directly from the output of \code{gdist.prep} or \code{jl.prep} (Default = NULL)
-#' @param keep A vector consisting of 1 (keep) or 0 (drop) for each pairwise observation in \code{data}. An option if you do not want to assess all pairiwse observations in the MLPE model.
-#' @return A lmer object from the fitted model
+#' @param formula An \code{lme4}-style mixed-effects formula.
+#' @param data Data frame containing aligned pairwise response, predictor, and
+#'   endpoint variables.
+#' @param REML Logical. Fit a linear model by restricted maximum likelihood?
+#'   Default is \code{FALSE}. Generalized models cannot use REML.
+#' @param ZZ Optional sparse MLPE design matrix. It is inferred for a complete
+#'   pairwise data set when neither \code{ZZ} nor pair metadata is supplied.
+#' @param keep Optional binary or logical vector selecting rows of \code{data}.
+#' @return A fitted \code{lmerMod} or \code{glmerMod} object, depending on
+#'   whether a generalized-model family is supplied through \code{...}.
 #' @details
 #' An AIC value will only be returned if \code{REML = FALSE}. In the legacy
 #' one-dyad workflow, the random effect is usually the population vector
@@ -58,16 +62,14 @@
 #'                         keep = keep)
 
 #' @export
-#' @keywords internal
 #' @author Bill Peterman <Peterman.73@@osu.edu>
 #' @param ... Additional arguments passed to \code{\link[lme4]{glFormula}} (e.g., \code{family})
-#' @usage mlpe_rga(formula,
-#'                 data,
-#'                 REML = FALSE,
-#'                 ZZ = NULL,
-#'                 keep = NULL,
-#'                 ...)
-#' @references Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. Journal of Agricultural, Biological, and Environmental Statistics 7:361-372.
+#' @references Clarke, R. T., P. Rothery, and A. F. Raybould. 2002.
+#'   Confidence limits for regression relationships between distance matrices:
+#'   Estimating gene flow with distance. Journal of Agricultural, Biological,
+#'   and Environmental Statistics 7:361-372.
+#'   \doi{10.1198/108571102320}
+#' @seealso [mlpe()], [mlpe_data()], [MLPE.lmm()]
 
 mlpe_rga <-
   function(formula,

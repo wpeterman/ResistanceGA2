@@ -2,14 +2,16 @@
 #'
 #' Plots a transformed continuous resistance surface against the original resistance values
 #'
-#' @param PARM Parameters to transform conintuous surface or resistance values of categorical surface. A vector of two parameters is required. The first term is the value of shape parameter (c), and the second term is the value of maximum scale parameter (b)
+#' @param PARM Parameters to transform a continuous surface or resistance values of a categorical surface. A vector of two parameters is required. The first term is the value of shape parameter (c), and the second term is the value of maximum scale parameter (b)
 #' @param Resistance A \code{SpatRaster} resistance surface, or a numeric vector of length 2 giving \code{c(min, max)} values.
 #' @param transformation Transformation equation to apply. Can be provided as the name of the transformation or its numeric equivalent (see details)
 #' @param print.dir Specify the directory where a .tiff of the transformation will be written (Default = NULL)
 #' @param marginal.plot Logical. Should distribution plots be added to the margins of the response plot (Default = TRUE). Requires that the resistance surface be specified for `Resistance`.
 #' @param marg.type Type of marginal plot to add. One of: [density, histogram, boxplot]. See \code{\link[ggExtra]{ggMarginal}}
 #' @param Name Name of resistance surface being transformed (optional). This will be added to the output file name.
-#' @return plot of transformed resistance values against original resistance values
+#' @return A \code{ggplot} object, or a \code{ggExtraPlot} object when a
+#'   marginal distribution is requested. If \code{print.dir} is supplied, a
+#'   TIFF copy is written there and the plot object is returned invisibly.
 #' @details This function will create a ggplot object and plot, so it requires \pkg{ggplot2} to be installed.\cr
 #' Equation names can be:
 #' \tabular{ll}{
@@ -35,13 +37,7 @@
 #' a unimodal or quadratic-type relationship. Otherwise, the extra flexibility
 #' of Ricker curves can increase the risk of overfitting. This constraint has
 #' not been implemented in the \code{Plot.trans} function.
-#' @usage Plot.trans(PARM,
-#'                   Resistance,
-#'                   transformation,
-#'                   print.dir,
-#'                   marginal.plot,
-#'                   marg.type,
-#'                   Name)
+#' @seealso [Resistance.tran()], [GA.prep()]
 #' @export
 #' @author Bill Peterman <Peterman.73@@osu.edu>
 #' 
@@ -333,8 +329,14 @@ Plot.trans <- function(PARM,
   } # End response plot
   
   if (!is.null(print.dir)) {
+    if (!dir.exists(print.dir)) {
+      dir.create(print.dir, recursive = TRUE)
+    }
+    if (!dir.exists(print.dir)) {
+      stop("Could not create 'print.dir': ", print.dir)
+    }
     tiff(
-      filename = paste0(print.dir, equation, "_Transformation_", NAME , ".tif"),
+      filename = file.path(print.dir, paste0(equation, "_Transformation_", NAME, ".tif")),
       width = 160,
       height = 150,
       units = "mm",
@@ -354,7 +356,7 @@ Plot.trans <- function(PARM,
 #' #'
 #' #' Plots a transformed continuous resistance surface against the original resistance values
 #' #'
-#' #' @param PARM Parameters to transform conintuous surface or resistance values of categorical surface. A vector of two parameters is required. The first term is the value of shape parameter (c), and the second term is the value of maximum scale parameter (b)
+#' #' @param PARM Parameters to transform a continuous surface or resistance values of a categorical surface. A vector of two parameters is required. The first term is the value of shape parameter (c), and the second term is the value of maximum scale parameter (b)
 #' #' @param Resistance A \code{SpatRaster} resistance surface, or a numeric vector of length 2 giving \code{c(min, max)} values.
 #' #' @param transformation Transformation equation to apply. Can be provided as the name of the transformation or its numeric equivalent (see details)
 #' #' @param print.dir Specify the directory where a .tiff of the transformation will be written (Default = NULL)

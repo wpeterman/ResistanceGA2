@@ -6,7 +6,7 @@ output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
-    number_sections: false
+    number_sections: true
 vignette: |
   %\VignetteIndexEntry{ResistanceGA2: Full Optimization Workflow}
   %\VignetteEngine{knitr::rmarkdown}
@@ -267,7 +267,8 @@ with package methods for `print()`, `summary()`, and `plot()`.
 ```{r ss-optim-s3, eval=FALSE}
 class(ss_out)
 summary(ss_out)
-plot(ss_out)
+plot(ss_out, type = "response")
+plot(ss_out, type = "ranking")
 ```
 
 ## Multi-Surface Optimization
@@ -368,7 +369,8 @@ ms_out <- MS_optim(
 ```{r ms-optim-s3, eval=FALSE}
 class(ms_out)
 summary(ms_out)
-plot(ms_out)
+plot(ms_out, type = "response")
+plot(ms_out, type = "contribution")
 plot(ms_out, type = "fit")
 ```
 
@@ -588,7 +590,7 @@ The `Resist.boot()` output is a tibble with one row per surface combination. Key
 
 # Comparing Single-Surface, Multi-Surface, and Null Models
 
-After running `SS_optim()`, `MS_optim()`, and optionally baseline IBD/null models, you can combine the AICc tables for a comprehensive comparison. The precomputed results below illustrate this workflow.
+After running `SS_optim()`, `MS_optim()`, and optionally baseline IBD/null models, you can combine the AICc tables to compare the full candidate set. The precomputed results below illustrate this workflow.
 
 ```{r combined-comparison, eval=exists("ss_out") && !is.null(ss_out) && exists("ms_out") && !is.null(ms_out)}
 # Combine SS and MS AICc tables (both have the same column structure)
@@ -643,6 +645,75 @@ Diagnostic.Plots(
 
 ---
 
+# Quick reference: full optimization workflow
+
+```{r resistancega-quick-reference, eval=FALSE}
+library(ResistanceGA2)
+library(terra)
+
+# 1. Prepare surfaces, sample points, and pairwise response.
+surfaces <- resistance_surfaces
+if (inherits(surfaces, "PackedSpatRaster")) {
+  surfaces <- terra::unwrap(surfaces)
+}
+pts <- terra::vect(samples[, 2:3], type = "points")
+response <- lower(as.matrix(dist(samples[, 2:3])))
+
+# 2. Configure the genetic algorithm and distance engine.
+ga_inputs <- GA.prep(
+  raster = surfaces,
+  Results.dir = file.path(tempdir(), "rga2-full-workflow")
+)
+
+gdist_inputs <- gdist.prep(
+  n.Pops = nrow(samples),
+  samples = pts,
+  response = response,
+  method = "commuteDistance"
+)
+
+# 3. Fit single-surface and multisurface optimizations.
+ss_out <- SS_optim(GA.inputs = ga_inputs, gdist.inputs = gdist_inputs)
+ms_out <- MS_optim(GA.inputs = ga_inputs, gdist.inputs = gdist_inputs)
+
+# 4. Compare candidate models and inspect diagnostics.
+summary(ss_out)  # single-surface model support and fitted transformations
+summary(ms_out)  # multisurface support and percent contribution
+plot(ss_out, type = "response")       # top single-surface response
+plot(ss_out, type = "ranking")        # single-surface candidate support
+plot(ms_out, type = "response")       # multisurface response
+plot(ms_out, type = "contribution")   # component contributions
+```
+
+**How to read the output:** `SS_optim()` asks which individual surface has the
+strongest support. `MS_optim()` asks whether a weighted composite of surfaces
+explains the response better than any one layer alone. Use AICc, delta AICc,
+model weights, and consistency across replicate runs together. A model with a
+low AICc but unstable transformation parameters should be treated as a signal
+to run more replicates or simplify the candidate transformation set.
+
+# Summary of key functions
+
+| Function | Purpose |
+|---|---|
+| `GA.prep()` | Define raster inputs, transformation families, parameter bounds, and GA control settings |
+| `gdist.prep()` | Prepare R-based cost or commute-distance calculations |
+| `recommend_commute_settings()` | Compare exact and aggregate commute-distance settings for a dataset |
+| `SS_optim()` | Optimize candidate resistance surfaces one at a time |
+| `MS_optim()` | Optimize a weighted composite resistance surface |
+| `all_comb()` | Evaluate surface combinations and optional replicate runs |
+| `Resist.boot()` | Assess model support across pseudo-bootstrap subsamples |
+| `Diagnostic.Plots()` | Save diagnostic plots for fitted MLPE models |
+
+# See also
+
+- `vignette("GettingStarted", package = "ResistanceGA2")`, the shortest path through the package workflow.
+- `vignette("Surface_Transformations", package = "ResistanceGA2")`, interpreting the transformation families searched by the GA.
+- `vignette("IBE_IBR_Framework", package = "ResistanceGA2")`, conditioning resistance optimization on IBD and IBE covariates.
+- `vignette("Julia_Guide", package = "ResistanceGA2")`, switching the distance engine from `gdistance` to Julia/Circuitscape.
+
+---
+
 # Tips for Running Full Analyses
 
 **Set `parallel = TRUE`** in `GA.prep()` for any run with `pop.size > 20`. Parallel evaluation of the GA population provides substantial speedups on multi-core machines.
@@ -665,11 +736,11 @@ Diagnostic.Plots(
 
 Beninde, J., J. Wittische, and A. C. Frantz. 2024. Quantifying uncertainty in inferences of landscape genetic resistance due to choice of individual-based genetic distance metric. *Molecular Ecology Resources* 24:e13831.
 
-Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361–372.
+Clarke, R. T., P. Rothery, and A. F. Raybould. 2002. Confidence limits for regression relationships between distance matrices: Estimating gene flow with distance. *Journal of Agricultural, Biological, and Environmental Statistics* 7:361-372. <https://doi.org/10.1198/108571102320>
 
-McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551–1561.
+McRae, B. H. 2006. Isolation by resistance. *Evolution* 60:1551-1561. <https://doi.org/10.1111/j.0014-3820.2006.tb00500.x>
 
-Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638–1647.
+Peterman, W. E. 2018. ResistanceGA: An R package for the optimization of resistance surfaces using genetic algorithms. *Methods in Ecology and Evolution* 9:1638-1647. <https://doi.org/10.1111/2041-210X.12984>
 
 Peterman, W. E., G. M. Connette, R. D. Semlitsch, and L. S. Eggert. 2014. Ecological resistance surfaces predict fine-scale genetic differentiation in a terrestrial woodland salamander. *Molecular Ecology* 23:2402–2413.
 

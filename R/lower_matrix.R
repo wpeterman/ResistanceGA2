@@ -1,11 +1,19 @@
-#' Make a vector of the lower half of a square distance matrix
+#' Extract the lower triangle of a square matrix
 #'
-#' This function will prepare and compile objects and commands for optimization with the GA package
+#' Returns matrix entries below the diagonal in the column-major order used by
+#' ResistanceGA2 pairwise responses, predictors, and keep vectors.
 #'
-#' @param matrix Square distance matrix with no row names.
-#' @return A vector of the lower half of the matrix
+#' @param matrix Square matrix. Dimension names are permitted but are not
+#'   retained in the output.
+#' @return A vector of length \code{choose(nrow(matrix), 2)} containing entries
+#'   for pairs \code{(2,1), (3,1), ..., (n,n - 1)}. This is the same ordering as
+#'   \code{matrix[lower.tri(matrix)]} and [To.From.ID()].
 #'
-#' @details This is a convenience function to obtain the lower half of a matrix, which is required as input for several other functions
+#' @details Pairwise vectors supplied to the same analysis must all be created
+#'   with the same population order. A warning is issued for a vector or a
+#'   nonsquare input.
+#'
+#' @seealso [To.From.ID()], [mlpe_data()]
 
 #' @export
 #' @author Bill Peterman <Peterman.73@@osu.edu>

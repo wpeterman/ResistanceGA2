@@ -59,6 +59,9 @@ Run_gdistance <- function(gdist.inputs,
                           commute.approx = NULL,
                           approx.factor = NULL,
                           approx.scale = NULL) {
+  failure_message <- NULL
+  failure_type <- NULL
+
   out <- tryCatch(
     {
       approx <- .gdistance_commute_approx_settings(
@@ -114,18 +117,32 @@ Run_gdistance <- function(gdist.inputs,
       }
 
       rm(tr, r_gd)
-      gc()
       return(ret)
     },
     warning = function(w) {
+      failure_message <<- conditionMessage(w)
+      failure_type <<- "warning"
       return(-99999)
     },
     error = function(e) {
+      failure_message <<- conditionMessage(e)
+      failure_type <<- "error"
       return(-99999)
     }
   )
   if (identical(out, -99999) && !isTRUE(return.error.value)) {
-    stop("Run_gdistance failed for the supplied `gdist.inputs` and resistance surface.")
+    detail <- ""
+    if (!is.null(failure_message) && nzchar(failure_message)) {
+      detail <- paste0(" The underlying ", failure_type, " was: ", failure_message)
+    }
+    stop(
+      "Run_gdistance failed while calculating resistance distances. ",
+      "Check that `gdist.inputs` was created by `gdist.prep()`, `r` is a ",
+      "single-layer terra::SpatRaster, and all sample locations overlap finite ",
+      "raster cells.",
+      detail,
+      call. = FALSE
+    )
   }
   out
 }

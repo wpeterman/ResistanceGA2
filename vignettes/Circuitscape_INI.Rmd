@@ -6,7 +6,7 @@ output:
   rmarkdown::html_vignette:
     toc: true
     toc_depth: 3
-    number_sections: false
+    number_sections: true
 vignette: |
   %\VignetteIndexEntry{Direct Circuitscape Runs from R}
   %\VignetteEngine{knitr::rmarkdown}
@@ -49,14 +49,22 @@ while still thinking in terms of the Circuitscape `.ini` file.
 You still need Julia and `Circuitscape.jl` installed.
 
 ```{r julia-home, eval=FALSE}
-JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-1.11.4/bin/"
-Sys.setenv(JULIA_BINDIR = JULIA_HOME)
+JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/"
 ```
 
 ```{r julia-home-run, include=FALSE}
-JULIA_HOME <- "C:/Users/peterman.73/AppData/Local/Programs/Julia-1.11.4/bin/"
-Sys.setenv(JULIA_BINDIR = JULIA_HOME)
+julia_bindir <- Sys.getenv("JULIA_BINDIR", unset = "")
+if (nzchar(julia_bindir)) {
+  JULIA_HOME <- normalizePath(julia_bindir, winslash = "/", mustWork = TRUE)
+} else {
+  JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/"
+}
 ```
+
+Pass `JULIA_HOME` directly to `Run_CS.ini()`. The package temporarily configures
+`JULIA_BINDIR` for that call and restores the previous value when the function
+returns, which keeps other R projects from inheriting this vignette's Julia
+choice.
 
 # Example Inputs
 
@@ -251,3 +259,57 @@ If your goal is landscape genetic optimization, the usual workflow is still:
 
 Use `Run_CS.ini()` when you want more direct access to Circuitscape itself,
 especially for advanced mode or for explicit `.ini`-style control.
+
+# Quick reference: direct Circuitscape control
+
+```{r cs-ini-quick-reference, eval=FALSE}
+library(ResistanceGA2)
+library(terra)
+
+# 1. Choose the Julia bin/ directory for this project.
+JULIA_HOME <- "C:/Users/your-name/AppData/Local/Programs/Julia-<version>/bin/"
+
+# 2. Prepare bundled example inputs.
+surfaces <- resistance_surfaces
+if (inherits(surfaces, "PackedSpatRaster")) {
+  surfaces <- terra::unwrap(surfaces)
+}
+surface <- terra::subset(surfaces, "continuous")
+pts <- terra::vect(samples[, 2:3], type = "points")
+
+# 3. Run Circuitscape with explicit .ini-style control.
+out <- Run_CS.ini(
+  r = surface,
+  CS_Point.File = pts,
+  JULIA_HOME = JULIA_HOME,
+  scenario = "pairwise",
+  return = "all",
+  rm.files = FALSE
+)
+
+# 4. Inspect the outputs that Circuitscape and ResistanceGA2 created.
+out$pairwise_matrix  # parsed pairwise matrix, when available
+out$ini_file         # generated .ini file for debugging or reuse
+out$generated_files  # Circuitscape output files written during the run
+```
+
+**How to read the output:** `Run_CS.ini(return = "all")` returns the raw Julia
+result, any parsed pairwise matrix, any cumulative current map, the generated
+`.ini` file, the final Circuitscape configuration, and the files written during
+the run. Use this mode when you are debugging or translating a hand-written
+Circuitscape analysis into a reproducible R workflow.
+
+# Summary of key functions
+
+| Function | Purpose |
+|---|---|
+| `Run_CS.ini()` | Run Circuitscape from R with explicit `.ini`-style options |
+| `Run_CS.jl()` | Run the streamlined Circuitscape wrapper used during optimization |
+| `jl.prep()` | Prepare sample points and MLPE data for Circuitscape-based optimization |
+| `GA.prep()` | Prepare raster layers and GA control settings before optimization |
+
+# See also
+
+- `vignette("Julia_Guide", package = "ResistanceGA2")`, installing Julia, configuring `JULIA_HOME`, and troubleshooting Julia/Circuitscape setup.
+- `vignette("GettingStarted", package = "ResistanceGA2")`, the core ResistanceGA2 workflow.
+- `vignette("ResistanceGA", package = "ResistanceGA2")`, full optimization workflows using `gdist.inputs` or `jl.inputs`.

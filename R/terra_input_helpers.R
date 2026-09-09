@@ -32,3 +32,8 @@
   x <- .validate_spatraster(x, arg = arg, nlyr = 1L)
   raster::raster(x)
 }
+
+.rga_raster_mean_is_zero <- function(x) {
+  raster_mean <- as.numeric(terra::global(x, "mean", na.rm = TRUE)[1, 1])
+  is.finite(raster_mean) && raster_mean == 0
+}

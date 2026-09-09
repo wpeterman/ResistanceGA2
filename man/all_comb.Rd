@@ -4,18 +4,21 @@
 \alias{all_comb}
 \title{Analyze all combinations}
 \usage{
-all_comb(gdist.inputs = NULL,
-                jl.inputs = NULL,
-                GA.inputs,
-                results.dir,
-                max.combination = 4,
-                iters = 1000,
-                replicate = 1,
-                sample.prop = 0.75,
-                nlm = FALSE,
-                dist_mod = TRUE,
-                null_mod = TRUE,
-                ...)
+all_comb(
+  gdist.inputs = NULL,
+  jl.inputs = NULL,
+  GA.inputs,
+  results.dir,
+  max.combination = 4,
+  iters = 1000,
+  replicate = 1,
+  sample.prop = 0.75,
+  nlm = FALSE,
+  dist_mod = TRUE,
+  null_mod = TRUE,
+  n.cores = NULL,
+  ...
+)
 }
 \arguments{
 \item{gdist.inputs}{Object created from running
@@ -30,32 +33,49 @@ Circuitscape in Julia.}
 \code{\link[ResistanceGA2]{GA.prep}}. Be sure that
 \code{Results.dir = "all.comb"} was used when creating this object.}
 
-\item{results.dir}{Directory to write and save analysis results. If the
-directory does not exist, it will be created automatically. Any existing
-files located in this directory may be deleted after confirmation.}
+\item{results.dir}{Directory in which to write the analysis. A nonempty
+directory is used only after interactive confirmation; the user may instead
+choose a new time-stamped subdirectory.}
 
-\item{max.combination}{The maximum number of surfaces to include in the all combinations analysis (Default = 4). Alternatively, specify a vector with the minimum and maximum number of surfaces to combine (e.g., c(2,4). If the minimum > 1, then the single surface optimization will be skipped.}
+\item{max.combination}{Maximum number of surfaces per candidate model, or a
+two-element vector giving the minimum and maximum. A minimum greater than
+one skips single-surface optimization. Values cannot exceed the number of
+raster layers.}
 
-\item{iters}{Number of bootstrap iterations to be conducted (Default = 1000)}
+\item{iters}{Positive integer giving the number of population-subsampling
+iterations passed to [Resist.boot()]. Default is 1000.}
 
-\item{replicate}{The number of times to replicate the GA optimization process for each surface (Default = 1)}
+\item{replicate}{Positive integer giving the number of independent GA runs
+for each candidate set. Default is 1.}
 
-\item{sample.prop}{Proportion of observations to be sampled each iteration (Default = 0.75)}
+\item{sample.prop}{Proportion of populations used to fit each bootstrap
+model. Default is 0.75; see [Resist.boot()].}
 
-\item{nlm}{(NOT CURRENTLY IMPLEMENTED) Logical, if TRUE, the final step of optimization will use nlm to fine-tune parameter estimates. This may lead to overfitting in some cases. (Default = FALSE)}
+\item{nlm}{Reserved for a possible final nonlinear optimization step. This
+feature is not implemented and must remain \code{FALSE}.}
 
-\item{dist_mod}{Logical, if TRUE, a Distance model will be calculated and added to the output table (default = TRUE)}
+\item{dist_mod}{Logical. Include a geographic-distance baseline in the
+candidate set? Default is \code{TRUE}.}
 
-\item{null_mod}{Logical, if TRUE, an intercept-only model will be calculated and added to the output table (Default = TRUE)}
+\item{null_mod}{Logical. Include an intercept-only baseline? Default is
+\code{TRUE}.}
 
-\item{...}{Additional arguments (Not currently used)}
+\item{n.cores}{Number of parallel workers used by [Resist.boot()].
+\code{NULL} or \code{1} runs the bootstrap serially. GA fitness
+parallelism is controlled separately by \code{GA.inputs$parallel}.}
+
+\item{...}{Reserved for backward compatibility. Additional arguments are not
+currently used.}
 }
 \value{
-An object of class \code{resga_all_comb}. This function optimizes
-  resistance surfaces in isolation using
-  \code{\link[ResistanceGA2]{SS_optim}}, followed by multisurface
-  optimization using \code{\link[ResistanceGA2]{MS_optim}}, and then
-  conducts a bootstrap analysis.
+An object with class \code{resga_all_comb}. For one replicate, the
+  object contains \code{summary.table}, \code{boot.results}, model metadata
+  (\code{all.k}), resistance-distance matrices (\code{all.cd}), the genetic
+  distance matrix, and the underlying \code{ss.results} and
+  \code{ms.results}. With multiple replicates, these elements are nested in
+  named \code{rep_1}, \code{rep_2}, and subsequent lists. CSV summaries and
+  serialized optimization outputs are also written beneath
+  \code{results.dir}.
 }
 \description{
 A wrapper function to run both \code{\link[ResistanceGA2]{SS_optim}} and
@@ -63,6 +83,14 @@ A wrapper function to run both \code{\link[ResistanceGA2]{SS_optim}} and
 resistance surfaces with the Genetic Algorithms package \pkg{GA}. Following
 optimization, \code{\link[ResistanceGA2]{Resist.boot}} is run to conduct a
 bootstrap analysis.
+}
+\details{
+Candidate-set comparisons are valid only for models fitted to the
+  same response and retained population pairs. GA replication evaluates
+  numerical stability of the optimizer. Population subsampling evaluates how
+  candidate rankings change across sampled population sets. Neither is a
+  substitute for inspecting fitted coefficients, diagnostic plots, or the
+  scientific plausibility of each surface.
 }
 \examples{
 \dontrun{
@@ -89,9 +117,14 @@ combo.out <- all_comb(
   results.dir = results_dir,
   max.combination = 2,
   iters = 10,
-  replicate = 1
+  replicate = 1,
+  n.cores = 2
 )
 }
+}
+\seealso{
+[SS_optim()], [MS_optim()], [Resist.boot()],
+  [summary.resga_all_comb()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>

@@ -72,7 +72,12 @@ resga_rank_table <- function(x, preferred) {
 }
 
 resga_head_table <- function(x, n = 6L) {
-  utils::head(resga_plain_table(x), n = max(1L, as.integer(n)))
+  n <- as.integer(n)
+  if (length(n) != 1L || is.na(n) || n < 1L) {
+    stop("'n' must be a single positive integer.", call. = FALSE)
+  }
+
+  utils::head(resga_plain_table(x), n = n)
 }
 
 resga_plain_table <- function(x) {
@@ -100,19 +105,83 @@ resga_barplot <- function(values,
                           labels,
                           main,
                           xlab,
-                          col = "steelblue",
+                          default_col = "steelblue",
                           ...) {
-  graphics::barplot(
-    rev(values),
+  supplied <- list(...)
+  defaults <- list(
+    height = rev(values),
     names.arg = rev(labels),
     horiz = TRUE,
     las = 1,
-    col = col,
+    col = default_col,
     border = NA,
     main = main,
-    xlab = xlab,
-    ...
+    xlab = xlab
   )
+  defaults[names(supplied)] <- NULL
+  do.call(graphics::barplot, c(defaults, supplied))
+}
+
+resga_fixed_effects <- function(fit) {
+  if (!inherits(fit, "merMod")) {
+    return(NULL)
+  }
+
+  out <- as.data.frame(stats::coef(summary(fit)))
+  out$term <- rownames(out)
+  rownames(out) <- NULL
+  out[, c("term", setdiff(names(out), "term")), drop = FALSE]
+}
+
+resga_response_data <- function(fit) {
+  if (!inherits(fit, "merMod")) {
+    stop("No fitted MLPE model is available for a response plot.", call. = FALSE)
+  }
+
+  frame <- stats::model.frame(fit)
+  observed <- stats::model.response(frame)
+  fitted <- stats::predict(fit, re.form = NA)
+
+  data.frame(
+    observed = as.numeric(observed),
+    fitted = as.numeric(fitted)
+  )
+}
+
+resga_response_plot <- function(fit,
+                                main,
+                                xlab = "Marginal fitted response",
+                                ylab = "Observed response",
+                                ...) {
+  response <- resga_response_data(fit)
+  supplied <- list(...)
+  defaults <- list(
+    x = response$fitted,
+    y = response$observed,
+    xlab = xlab,
+    ylab = ylab,
+    main = main,
+    pch = 16,
+    col = grDevices::adjustcolor("steelblue4", alpha.f = 0.55)
+  )
+  defaults[names(supplied)] <- NULL
+  do.call(graphics::plot, c(defaults, supplied))
+  graphics::abline(a = 0, b = 1, lty = 2, col = "gray40")
+  invisible(response)
+}
+
+resga_ss_fit <- function(x, model = NULL) {
+  if (is.null(model)) {
+    model <- summary(x)$best_surface
+  }
+  if (length(model) != 1L || is.na(model) || !nzchar(model)) {
+    stop("Could not identify a fitted model to plot.", call. = FALSE)
+  }
+  if (is.null(x$MLPE.list[[model]])) {
+    stop("Model '", model, "' is not present in 'x$MLPE.list'.", call. = FALSE)
+  }
+
+  list(name = model, fit = x$MLPE.list[[model]])
 }
 
 resga_is_replicated_all_comb <- function(x) {
@@ -134,35 +203,84 @@ resga_all_comb_runs <- function(x) {
 
 #' S3 methods for ResistanceGA2 result objects
 #'
-#' Lightweight S3 methods that provide concise printing, summaries, and quick
-#' ranking plots for optimization and bootstrap outputs returned by
+#' S3 methods that provide concise printing, structured summaries, fitted
+#' response plots, and model-support plots for outputs returned by
 #' \code{\link{Resist.boot}}, \code{\link{SS_optim}}, \code{\link{MS_optim}},
 #' and \code{\link{all_comb}}.
 #'
 #' @param x A ResistanceGA2 result object.
 #' @param object A ResistanceGA2 result object.
-#' @param n Number of rows to display in the printed summary.
-#' @param metric Ranking metric to visualize.
-#' @param top_n Maximum number of rows to display in a plot.
-#' @param type Plot type for multisurface optimization results.
-#' @param main Optional plot title.
-#' @param ... Additional arguments passed to plotting methods.
-#' @rawNamespace S3method(plot,resga_all_comb)
-#' @rawNamespace S3method(plot,resga_bootstrap)
-#' @rawNamespace S3method(plot,resga_ms_optim)
-#' @rawNamespace S3method(plot,resga_ss_optim)
-#' @rawNamespace S3method(print,resga_all_comb)
-#' @rawNamespace S3method(print,resga_bootstrap)
-#' @rawNamespace S3method(print,resga_ms_optim)
-#' @rawNamespace S3method(print,resga_ss_optim)
-#' @rawNamespace S3method(print,summary.resga_all_comb)
-#' @rawNamespace S3method(print,summary.resga_bootstrap)
-#' @rawNamespace S3method(print,summary.resga_ms_optim)
-#' @rawNamespace S3method(print,summary.resga_ss_optim)
-#' @rawNamespace S3method(summary,resga_all_comb)
-#' @rawNamespace S3method(summary,resga_bootstrap)
-#' @rawNamespace S3method(summary,resga_ms_optim)
-#' @rawNamespace S3method(summary,resga_ss_optim)
+#' @param n A positive integer giving the maximum number of table rows to print.
+#' @param metric Character string naming the model-support metric to plot. Lower
+#'   values are better for AIC, AICc, delta AICc, rank, and RMSE. Higher values
+#'   are better for model weight, percent top-ranked, R-squared, and
+#'   log-likelihood.
+#' @param top_n A positive integer giving the maximum number of models or
+#'   surfaces to display.
+#' @param type Plot to draw. For single-surface results, use
+#'   \code{"response"} for observed response against marginal fitted values or
+#'   \code{"ranking"} for a model-support bar plot. For multisurface results,
+#'   use \code{"response"}, \code{"contribution"}, or \code{"fit"}.
+#' @param model Optional model name for a single-surface response plot. The
+#'   top-ranked model is used by default.
+#' @param main Optional character string used as the plot title.
+#' @param ... Additional graphical arguments passed to \code{plot()} or
+#'   \code{barplot()}.
+#'
+#' @return The \code{print()} methods return \code{x} invisibly. The
+#'   \code{summary()} methods return a named list with the class shown below:
+#'   \itemize{
+#'     \item \code{summary.resga_bootstrap}: \code{n_models},
+#'       \code{best_surface}, \code{metric}, ranked \code{table}, and print
+#'       limit \code{n}.
+#'     \item \code{summary.resga_ss_optim}: model counts, top surface and AICc,
+#'       run time, ranked \code{table}, the top fitted \code{model}, its
+#'       \code{fixed_effects} table, and print limit \code{n}.
+#'     \item \code{summary.resga_ms_optim}: top surface, \code{fit_table},
+#'       \code{contribution_table}, fitted \code{model},
+#'       \code{fixed_effects}, and print limit \code{n}.
+#'     \item \code{summary.resga_all_comb}: whether the analysis contains
+#'       replicated runs, the number of runs, top models by run, replicate
+#'       consensus, and the single-run model and bootstrap tables when
+#'       applicable.
+#'   }
+#'   The \code{plot()} methods return the data shown in the plot invisibly.
+#'   Response plots return columns \code{observed} and \code{fitted}, where
+#'   \code{fitted} excludes MLPE random effects and is on the response scale.
+#'
+#' @details
+#' The response plot compares observed values with predictions from the fixed
+#' effects of the fitted MLPE model. The dashed one-to-one line marks exact
+#' agreement. Systematic curvature or changing vertical spread indicates that
+#' the fitted mean or variance structure may be inadequate. This plot is a
+#' diagnostic, not evidence that an optimized resistance surface will predict
+#' new populations or landscapes.
+#'
+#' Model-support plots retain the scale of the selected metric. AIC and AICc
+#' values are meaningful only within the candidate set fitted to the same
+#' response and observations. Percent contributions describe the fitted
+#' composite surface; they are not independent effect sizes and should not be
+#' applied to the component rasters a second time.
+#'
+#' @examples
+#' ss <- readRDS(system.file(
+#'   "extdata", "vignette-results", "ss_optim_results.rds",
+#'   package = "ResistanceGA2"
+#' ))
+#' summary(ss)
+#' plot(ss, type = "response")
+#' plot(ss, type = "ranking", metric = "AICc")
+#'
+#' ms <- readRDS(system.file(
+#'   "extdata", "vignette-results", "ms_optim_results.rds",
+#'   package = "ResistanceGA2"
+#' ))
+#' summary(ms)
+#' plot(ms, type = "contribution")
+#'
+#' @seealso \code{\link{SS_optim}}, \code{\link{MS_optim}},
+#'   \code{\link{all_comb}}, \code{\link{Resist.boot}},
+#'   \code{\link{Diagnostic.Plots}}
 #'
 #' @name ResistanceGA2-result-methods
 NULL
@@ -282,6 +400,7 @@ summary.resga_ss_optim <- function(object, n = 6L, ...) {
   if ("AICc" %in% names(ranked$table) && nrow(ranked$table) > 0) {
     best_aicc <- ranked$table$AICc[1]
   }
+  best_model <- if (!is.na(best_surface)) object$MLPE.list[[best_surface]] else NULL
 
   structure(
     list(
@@ -292,6 +411,8 @@ summary.resga_ss_optim <- function(object, n = 6L, ...) {
       categorical_surfaces = if (is.null(object$CategoricalResults)) 0L else nrow(object$CategoricalResults),
       continuous_surfaces = if (is.null(object$ContinuousResults)) 0L else nrow(object$ContinuousResults),
       table = ranked$table,
+      model = best_model,
+      fixed_effects = resga_fixed_effects(best_model),
       n = as.integer(n)
     ),
     class = "summary.resga_ss_optim"
@@ -321,6 +442,10 @@ print.summary.resga_ss_optim <- function(x, ...) {
 
   cat("\n")
   print(resga_head_table(x$table, x$n), row.names = FALSE)
+  if (!is.null(x$fixed_effects)) {
+    cat("\nFixed effects for the top model\n")
+    print(x$fixed_effects, row.names = FALSE)
+  }
   invisible(x)
 }
 
@@ -328,10 +453,21 @@ print.summary.resga_ss_optim <- function(x, ...) {
 #' @method plot resga_ss_optim
 #' @export
 plot.resga_ss_optim <- function(x,
+                                type = c("response", "ranking"),
                                 metric = c("AICc", "delta.AICc", "R2m", "LL"),
                                 top_n = 10L,
+                                model = NULL,
                                 main = NULL,
                                 ...) {
+  type <- match.arg(type)
+  if (identical(type, "response")) {
+    selected <- resga_ss_fit(x, model = model)
+    if (is.null(main)) {
+      main <- paste("MLPE response:", selected$name)
+    }
+    return(resga_response_plot(selected$fit, main = main, ...))
+  }
+
   tab <- x$AICc
 
   if (!"delta.AICc" %in% names(tab) && "AICc" %in% names(tab)) {
@@ -396,6 +532,8 @@ summary.resga_ms_optim <- function(object, n = 6L, ...) {
       best_surface = best_surface,
       fit_table = ranked$table,
       contribution_table = contribution,
+      model = object$MLPE.model_REML,
+      fixed_effects = resga_fixed_effects(object$MLPE.model_REML),
       n = as.integer(n)
     ),
     class = "summary.resga_ms_optim"
@@ -419,6 +557,10 @@ print.summary.resga_ms_optim <- function(x, ...) {
     cat("\nPercent contribution\n")
     print(resga_head_table(x$contribution_table, x$n), row.names = FALSE)
   }
+  if (!is.null(x$fixed_effects)) {
+    cat("\nFixed effects\n")
+    print(x$fixed_effects, row.names = FALSE)
+  }
 
   invisible(x)
 }
@@ -427,12 +569,19 @@ print.summary.resga_ms_optim <- function(x, ...) {
 #' @method plot resga_ms_optim
 #' @export
 plot.resga_ms_optim <- function(x,
-                                type = c("contribution", "fit"),
+                                type = c("response", "contribution", "fit"),
                                 metric = c("mean", "AICc", "R2m", "LL"),
                                 top_n = 10L,
                                 main = NULL,
                                 ...) {
   type <- match.arg(type)
+
+  if (identical(type, "response")) {
+    if (is.null(main)) {
+      main <- "Multisurface MLPE response"
+    }
+    return(resga_response_plot(x$MLPE.model_REML, main = main, ...))
+  }
 
   if (identical(type, "contribution")) {
     tab <- resga_rank_table(
@@ -454,7 +603,7 @@ plot.resga_ms_optim <- function(x,
       labels = as.character(top[[tab$label]]),
       main = main,
       xlab = tab$metric,
-      col = "darkolivegreen3",
+      default_col = "darkolivegreen3",
       ...
     )
 
@@ -482,7 +631,7 @@ plot.resga_ms_optim <- function(x,
     labels = as.character(top[[ranked$label]]),
     main = main,
     xlab = xlab,
-    col = "darkolivegreen3",
+    default_col = "darkolivegreen3",
     ...
   )
 
@@ -635,7 +784,7 @@ plot.resga_all_comb <- function(x,
           labels = as.character(top[[boot_ranked$label]]),
           main = main,
           xlab = xlab,
-          col = "tan3",
+          default_col = "tan3",
           ...
         )
 
@@ -667,7 +816,7 @@ plot.resga_all_comb <- function(x,
       labels = as.character(top[[ranked$label]]),
       main = main,
       xlab = xlab,
-      col = "tan3",
+      default_col = "tan3",
       ...
     )
 
@@ -688,7 +837,7 @@ plot.resga_all_comb <- function(x,
     labels = as.character(runs$best_model),
     main = main,
     xlab = "Number of replicate wins",
-    col = "tan3",
+    default_col = "tan3",
     ...
   )
 

@@ -4,43 +4,54 @@
 \alias{SS_optim}
 \title{Single surface optimization}
 \usage{
-SS_optim(gdist.inputs,
- jl.inputs,
- GA.inputs,
- dist_mod, 
- null_mod,
- diagnostic_plots = TRUE)
+SS_optim(
+  gdist.inputs = NULL,
+  jl.inputs = NULL,
+  GA.inputs,
+  dist_mod = TRUE,
+  null_mod = TRUE,
+  diagnostic_plots = TRUE
+)
 }
 \arguments{
-\item{gdist.inputs}{Object created from running \code{\link[ResistanceGA2]{gdist.prep}} function. Defined if optimizing using gdistance}
+\item{gdist.inputs}{Input list returned by [gdist.prep()]. Supply exactly one
+distance backend.}
 
-\item{jl.inputs}{Object created from running \code{\link[ResistanceGA2]{jl.prep}} function. Defined if optimizing using CIRCUITSCAPE run in Julia}
+\item{jl.inputs}{Input list returned by [jl.prep()]. Supply exactly one
+distance backend.}
 
-\item{GA.inputs}{Object created from running \code{\link[ResistanceGA2]{GA.prep}} function}
+\item{GA.inputs}{Settings and resistance surfaces returned by [GA.prep()].}
 
-\item{dist_mod}{Logical, if TRUE, a Distance model will be calculated and added to the output table (default = TRUE)}
+\item{dist_mod}{Logical. Add a geographic-distance baseline to the common
+model comparison? Default is \code{TRUE}.}
 
-\item{null_mod}{Logical, if TRUE, an intercept-only model will be calculated and added to the output table (default = TRUE)}
+\item{null_mod}{Logical. Add an intercept-only baseline? Default is
+\code{TRUE}.}
 
-\item{diagnostic_plots}{Plotting and saving of diagnostic plots (Default = TRUE)}
+\item{diagnostic_plots}{Logical. Save [Diagnostic.Plots()] for optimized
+candidates? Default is \code{TRUE}.}
 }
 \value{
-An object of class \code{resga_ss_optim}. This function optimizes
-resistance surfaces in isolation. Following optimization of all surfaces,
-several summary objects are created.\cr
-\enumerate{
-\item Diagnostic plots of model fit are output to the \code{Results/Plots}
-directory created beneath \code{Results.dir}.
-\item A .csv file with the Maximum Likelihood Population Effects mixed effects model coefficient estimates (MLPE_coeff_Table.csv)
-\item Three summary .csv files are generated: CategoricalResults.csv, ContinuousResults.csv, & All_Results_AICc.csv. These tables contain AICc values and optimization summaries for each surface.
-}
-All results tables are also summarized in a named list ($ContinuousResults, $CategoricalResults, $AICc, $MLPE, $MLPE.list, $cd, $k)\cr
-The \code{lmer} model objects stored $MLPE.list are fit using Restricted Maximum Likelihood \cr
-$cd is a list of the optimized cost pairwise distance matrices and $k is a table of the surface names and number of parameters used to calculate AICc. These two objects can be passed to \code{\link[ResistanceGA2]{Resist.boot}} to conduct a bootstrap analysis.
+A list with class \code{resga_ss_optim}. It contains continuous and
+  categorical optimization tables, the common model-comparison table
+  (\code{AICc}), coefficient table (\code{MLPE}), elapsed \code{Run.Time},
+  fitted REML models by candidate (\code{MLPE.list}), optimized pairwise
+  distance matrices (\code{cd}), parameter metadata (\code{k}), and fitted
+  GA objects (\code{ga}). CSV tables, fitted objects, optimized surfaces, and
+  optional diagnostics are written beneath \code{GA.inputs$Results.dir}.
 }
 \description{
 Optimize each surface in a \code{SpatRaster} stack using a genetic algorithm
 executed with the \code{\link[GA]{ga}} function in \pkg{GA}.
+}
+\details{
+Each raster layer is optimized independently. AICc comparisons are
+  meaningful only within the returned table, where candidates use the same
+  response and retained observations. The smallest AICc identifies the
+  best-supported candidate among those evaluated, not a uniquely true
+  resistance process. Use \code{summary()} to inspect the leading model and
+  its fixed effects, and \code{plot(..., type = "response")} to assess its
+  response relationship.
 }
 \examples{
 \dontrun{
@@ -69,6 +80,10 @@ ss.out <- SS_optim(
   diagnostic_plots = FALSE
 )
 }
+}
+\seealso{
+[GA.prep()], [MS_optim()], [Resist.boot()],
+  [summary.resga_ss_optim()]
 }
 \author{
 Bill Peterman <Peterman.73@osu.edu>
